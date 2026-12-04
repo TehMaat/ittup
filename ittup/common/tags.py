@@ -118,7 +118,7 @@ video_codec_labels = {
 }
 
 # x264, x.264, H264, H.265, AVC, HEVC... in the file name
-NAME_CODEC_PATTERN = re.compile(r'(?<![a-z0-9])(?:[xh][._ -]?26([45])|(avc)|(hevc))(?![a-z0-9])', re.IGNORECASE)
+NAME_CODEC_PATTERN = re.compile(r'(?<![a-z0-9])(?:([xh])[._ -]?26([45])|(avc)|(hevc))(?![a-z0-9])', re.IGNORECASE)
 
 # The tags of a release name start at the year, the season or the resolution after the title
 RELEASE_TAGS_START = re.compile(r"(?<![^\W_])(?:(?:19|20)\d{2}|S\d{1,2}(?:E\d+)?|\d{3,4}[pi])(?![^\W_])",
@@ -157,6 +157,8 @@ class SearchTags(object):
         self.mediainfo_tags: dict[str, list[str]] = {}
         # No source in the name nor in MediaInfo: the H.264/H.265 video is taken as an encode of a Blu-ray
         self.assumed_encode = False
+        # No source in the name nor in MediaInfo, no encoder signature and H264/H.265 in the name: a WEB-DL
+        self.assumed_web_dl = False
         self.original_language: str = DEFAULT_ORIGINAL_LANGUAGE
         # Why the file may not be what its name says (es. a fake REMUX): the upload asks for moderation
         self.review_reasons: list[str] = []
@@ -301,6 +303,9 @@ class SearchTags(object):
                 if self.assumed_encode:
                     custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
                                            f" (x264/x265 signature or codec in the name)")
+                elif self.assumed_web_dl:
+                    custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' from the"
+                                           f" H.264/H.265 codec in the name (no x264/x265 signature)")
                 else:
                     custom_console.bot_log(f"Source not in the file name: '{source}' from MediaInfo")
 
@@ -527,6 +532,10 @@ class SearchTags(object):
             return {'source': ['BluRay']} if encoded else {'source': ['BluRay'], 'remux': ['REMUX']}
         if 'dvd' in medium:
             return {'source': ['DVDRip']} if encoded else {}
+        if self.no_source_web_dl(video):
+            # The releaser writes H.264/H.265 for the stream of the service and x264/x265 for their own encode
+            self.assumed_web_dl = True
+            return {'source': ['WEB-DL']}
         if self.no_source_encode(video):
             # The tracker type Encode is the encode of a Blu-ray (WEBRip, BDRip and DVDRip have their own type)
             self.assumed_encode = True
@@ -542,6 +551,17 @@ class SearchTags(object):
         video_format = str(video.get('format') or '')
         family = video_family.get(video_format) if video_format else self.name_family
         return bool(family) and (self.encoder_signature(video) is not None or self.name_family is not None)
+
+    def no_source_web_dl(self, video: dict) -> bool:
+        """
+        Neither the name nor MediaInfo tell the source: an H.264/H.265 video is a WEB-DL when the video track has no
+        x264/x265 signature and the name writes the codec as H264, H.264, H265 or H.265 (the releaser's spelling of
+        the stream of a service). x264/x265, AVC/HEVC or a signature keep it an encode (no_source_encode)
+        """
+        video_format = str(video.get('format') or '')
+        family = video_family.get(video_format) if video_format else self.name_family
+        return (bool(family) and self.encoder_signature(video) is None
+                and self.name_web_codec(self.filename) and self.name_family is not None)
 
     @staticmethod
     def detect_release_type(tags: list) -> str | None:
@@ -565,14 +585,23 @@ class SearchTags(object):
         """
         families = {str(tag)[-3:] for tag in name_encoders}
         for match in NAME_CODEC_PATTERN.finditer(filename):
-            if match.group(1):
-                families.add(f"26{match.group(1)}")
-            elif match.group(2):
+            if match.group(2):
+                families.add(f"26{match.group(2)}")
+            elif match.group(3):
                 families.add("264")
             else:
                 families.add("265")
         families &= {"264", "265"}
         return families.pop() if len(families) == 1 else None
+
+    @staticmethod
+    def name_web_codec(filename: str) -> bool:
+        """
+        The file name writes the codec only as H264, H.264, H265 or H.265: not x264/x265, AVC or HEVC
+        """
+        spellings = {(match.group(1) or match.group(3) or match.group(4)).lower()
+                     for match in NAME_CODEC_PATTERN.finditer(filename)}
+        return spellings == {"h"}
 
     def web_dl_source(self) -> bool:
         """

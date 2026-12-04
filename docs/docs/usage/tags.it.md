@@ -64,7 +64,13 @@ Se il nome del file non ha una sorgente, il bot prova a leggerla dal MediaInfo e
 - il nome della release che molti file conservano nel titolo dei metadati (es. `Film.2020.1080p.WEB-DL.H.264-GRP` → `WEB-DL`). Un titolo semplice, senza anno, stagione o risoluzione, viene ignorato
 - il disco da cui è stato rippato il video (`Original source medium` scritto da MakeMKV e simili): `Blu-ray` con la traccia video copiata così com'è diventa `BluRay REMUX`, ricodificata con x264/x265 `BluRay`; un DVD ricodificato diventa `DVDRip`
 
-Se il MediaInfo non dice la sorgente, il titolo resta senza. Nel log trovi `Source not in the file name: '...' from MediaInfo`.
+Se nemmeno il MediaInfo dice la sorgente, un video H.264/H.265 segue come il releaser ha scritto il codec nel nome:
+
+- `H264`, `H.264`, `H265` o `H.265`, senza la firma x264/x265 nella traccia video: lo stream di un servizio, `WEB-DL H.264` / `WEB-DL H.265` e il tipo WEB-DL
+- `x264`, `x265`, `AVC` o `HEVC`, oppure la firma x264/x265 nella traccia video (qualunque cosa dica il nome): un encode, `BluRay x264` / `BluRay x265` e il tipo Encode
+- nessun codec nel nome e nessuna firma: il titolo resta senza sorgente (`H.264` / `H.265`)
+
+Nel log trovi da dove arriva la sorgente (`Source not in the file name: '...' from MediaInfo`, oppure `Source not in the file name nor in MediaInfo: '...'` con il motivo).
 
 ## Codec audio
 

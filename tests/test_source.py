@@ -71,15 +71,49 @@ def test_an_x265_encode_without_source_is_a_bluray_encode():
     assert itt.filter_type("BluRay", name, f"/movies/{name}.mkv") == 3
 
 
-def test_a_codec_in_the_name_without_source_and_signature_is_an_encode():
-    # Issue #141: H264 in the name, no source, the x264 header removed from the video track
-    name = "Apocalypse Z - New World (2026) 1080p H264 iTA EnG Spa AC3 Sub iTA EnG Spa-MIRCrew"
-    tags = search(f"{name}.mkv", general={"movie_name": "Apocalypse Z - New World (2026) MIRCrew"})
-    assert tags.process()[0] == "Movie 2020 BluRay x264"
-    assert tags.mediainfo_tags == {"source": ["BluRay"]}
+def test_h264_in_the_name_without_source_and_signature_is_a_web_dl():
+    # Issue #185: H264 in the name, no source, no x264 signature: the releaser's spelling of a WEB-DL
+    name = "Sunny Dancer (2026) 1080p H264 iTA EnG AC3 Sub iTA EnG-MIRCrew"
+    tags = search(f"{name}.mkv", general={"movie_name": "Sunny Dancer (2026) MIRCrew"},
+                  video={"title": "Sunny Dancer (2026) MIRCrew", "format_settings": "CABAC / 4 Ref Frames"})
+    assert tags.process()[0] == "Movie 2020 WEB-DL H.264"
+    assert tags.mediainfo_tags == {"source": ["WEB-DL"]}
+    assert tags.assumed_web_dl is True and tags.assumed_encode is False
+    # The WEB-DL read from the name doesn't ask for moderation
+    assert tags.review_reasons == []
     itt = TRACKData.load_from_module(tracker_name="ITT")
-    # The type of the source written in the title is the type of the codec in the name: Encode
-    assert itt.filter_type("BluRay", name, f"/movies/{name}.mkv") == itt.filter_type(name) == 3
+    # The type comes from the same decision as the title: WEB-DL, not the Encode of the codec in the name
+    assert itt.filter_type("WEB-DL", name, f"/movies/{name}.mkv") == 4
+
+
+@pytest.mark.parametrize("filename, video, expected", [
+    ("Movie 2020 1080p H.264 ITA.mkv", {}, "Movie 2020 WEB-DL H.264"),
+    ("Movie 2020 1080p H265 ITA.mkv", {"format": "HEVC"}, "Movie 2020 WEB-DL H.265"),
+    ("Movie 2020 1080p h.265 ITA.mkv", {"format": "HEVC"}, "Movie 2020 WEB-DL H.265"),
+])
+def test_h26x_in_the_name_without_signature_is_a_web_dl(filename, video, expected):
+    tags = search(filename, video=video)
+    assert tags.process()[0] == expected
+    assert tags.mediainfo_tags == {"source": ["WEB-DL"]}
+
+
+@pytest.mark.parametrize("filename, video, expected", [
+    # The x264 header removed from the video track (issue #141): x264 in the name is the releaser's encode
+    ("Apocalypse Z - New World (2026) 1080p x264 iTA EnG Spa AC3-MIRCrew.mkv", {}, "Movie 2020 BluRay x264"),
+    # AVC/HEVC in the name are not the spelling of a WEB-DL
+    ("Movie 2020 1080p AVC ITA.mkv", {}, "Movie 2020 BluRay x264"),
+    ("Movie 2020 1080p HEVC ITA.mkv", {"format": "HEVC"}, "Movie 2020 BluRay x265"),
+    # H264 next to x264: the name doesn't say WEB-DL
+    ("Movie 2020 1080p H264 x264 ITA.mkv", {}, "Movie 2020 BluRay x264"),
+    # The signature wins over H264 in the name
+    ("Movie 2020 1080p H264 ITA.mkv", {"encoding_settings": "cabac=1 / ref=4"}, "Movie 2020 BluRay x264"),
+    ("Movie 2020 1080p H265 ITA.mkv", {"format": "HEVC", "writing_library": "x265 4.1"}, "Movie 2020 BluRay x265"),
+])
+def test_no_source_encodes_stay_bluray_encodes(filename, video, expected):
+    tags = search(filename, video=video)
+    assert tags.process()[0] == expected
+    assert tags.mediainfo_tags == {"source": ["BluRay"]}
+    assert tags.assumed_web_dl is False
 
 
 @pytest.mark.parametrize("filename, video", [

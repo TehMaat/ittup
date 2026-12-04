@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from datetime import date
+
 import guessit
 from ittup.common.utility import ManageTitles
 
@@ -35,12 +37,16 @@ class Guessit:
         )
 
     @property
-    def guessit_year(self) -> str | None:
+    def guessit_year(self) -> int | None:
         """
-        Estrae l'anno di pubblicazione dal titolo
-        :return:
+        The year in the file name
+        guessit may read the year as part of a date: 'Ranma.1-2.2024' is February 1st 2024. Its year is kept,
+        otherwise the TMDB search can't tell the 2024 show from the 1989 one
         """
-        return self.guessit["year"] if "year" in self.guessit else None
+        if "year" in self.guessit:
+            return self.guessit["year"]
+        day = self.guessit.get("date")
+        return day.year if isinstance(day, date) else None
 
     @property
     def guessit_episode(self) -> str | None:

@@ -41,6 +41,10 @@ base_url = "https://api.themoviedb.org/3"
 # The title ends at the year, the season or the resolution
 TITLE_END = re.compile(r"\(?(?<![0-9])(?:19|20)\d{2}(?![0-9])\)?|(?<![a-z0-9])S\d{1,2}(?:E\d+)?(?![a-z0-9])|"
                        r"(?<![0-9])\d{3,4}[pi](?![a-z0-9])", re.IGNORECASE)
+# A fraction at the end of the title, written with a dash or a dot in the file name ('Ranma 1-2')
+FRACTION_END = re.compile(r"^(.*[^\W\d_].*\s)(\d{1,2})[-.](\d{1,2})$")
+# Between a letter and a number written together ('Ranma1/2', 'Area51')
+NUMBER_IN_WORD = re.compile(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])")
 ENABLE_LOG = True
 T = TypeVar('T')
 
@@ -367,30 +371,33 @@ class DbOnline(TmdbAPI):
                     continue
 
                 # Search for title
-                if ManageTitles.fuzzyit(str1=ManageTitles.clean_text(self.query),
-                                        str2=ManageTitles.clean_text(result.get_title())) > 95:
+                if self.similar(ManageTitles.clean_text(self.query), ManageTitles.clean_text(result.get_title())):
                     return result
 
-                if ManageTitles.fuzzyit(str1=ManageTitles.clean_text(self.query),
-                                        str2=ManageTitles.clean_text(result.get_original())) > 95:
+                if self.similar(ManageTitles.clean_text(self.query), ManageTitles.clean_text(result.get_original())):
                     return result
 
             # Search for alternative title
+            # The year is checked here too: an older show may have the title of the new one among its alternatives
             for result in results:
+                if not self.year_matches(result):
+                    continue
                 alternative = get_alternatives(result.id)
                 if alternative:
                     for alt in alternative:
-                        if ManageTitles.fuzzyit(str1=self.query, str2=alt.title) > 95:
+                        if self.similar(self.query, alt.title):
                             return result
 
             for result in results:
+                if not self.year_matches(result):
+                    continue
                 translations = get_translations(result.id)
                 if translations:
                     for tr in translations:
                         if tr.data:
                             title = tr.data.name or tr.data.title
                             if title:
-                                if ManageTitles.fuzzyit(self.query, title) > 95:
+                                if self.similar(self.query, title):
                                     return result
 
             # Search for a mixed title: localized title plus words of the main title
@@ -407,6 +414,18 @@ class DbOnline(TmdbAPI):
                     if ManageTitles.is_mixed_title(query=self.query, local_title=title, main_titles=main_titles):
                         return result
         return False
+
+    @staticmethod
+    def similar(query: str, title: str | None) -> bool:
+        """
+        True when the title is the query. A number joined to a word is the same as a separate one:
+        'Ranma 1/2' in the file name is the TMDB title 'Ranma1/2'
+        """
+        if not title:
+            return False
+        if ManageTitles.fuzzyit(str1=query, str2=title) > 95:
+            return True
+        return ManageTitles.fuzzyit(str1=NUMBER_IN_WORD.sub(" ", query), str2=NUMBER_IN_WORD.sub(" ", title)) > 95
 
     def year_matches(self, result: T) -> bool:
         """
@@ -613,6 +632,10 @@ class DbOnline(TmdbAPI):
         queries.append(re.sub(r"[()]", "", prefix))
         # The prefix without the parentheses and each title in parentheses
         queries.append(re.sub(r"\([^()]*\)", "", prefix))
+        # A fraction written with a dash or a dot: 'Ranma 1-2' is 'Ranma 1/2'
+        fraction = FRACTION_END.search(prefix)
+        if fraction and 0 < int(fraction.group(2)) < int(fraction.group(3)):
+            queries.append(f"{fraction.group(1)}{fraction.group(2)}/{fraction.group(3)}")
         queries.extend(groups)
 
         unique = []

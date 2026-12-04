@@ -95,3 +95,19 @@ def test_the_remux_tags_are_vu_remux(filename, expected):
                         tags_position=["title", "year", "source", "remux"], tags_list=TAGS_LIST, sign_list={},
                         ban_list={"dummy": "banned"}, releaser_sign="")
     assert search.process()[0] == expected
+
+
+RANMA = "Ranma.1-2.2024.S03E09.Ryoga.Come.Home.1080p.NF.WEB-DL.ENG.ITA.JAP.H264-TBK.mkv"
+
+
+@pytest.mark.parametrize("filename, year", [
+    # guessit reads '1-2.2024' as February 1st 2024: the year is the year of the date
+    (RANMA, 2024),
+    ("Show.2024.02.01.1080p.WEB-DL.mkv", 2024),
+    ("Ranma.2024.S03E09.1080p.mkv", 2024),
+    ("The.Matrix.1999.1080p.BluRay.x264.mkv", 1999),
+    ("Mare.Fuori.S04E01.1080p.mkv", None),
+])
+def test_guessit_year(filename, year):
+    from ittup.common.title import Guessit
+    assert Guessit(filename).guessit_year == year

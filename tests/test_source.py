@@ -4,7 +4,6 @@ from types import SimpleNamespace
 import pytest
 
 from ittup.common.tags import SearchTags
-from ittup.common.trackers.tags_list import TAGS_LIST
 from ittup.common.trackers.trackers import TRACKData
 
 POSITION = ["title", "year", "resolution", "source", "remux", "vcodec"]
@@ -15,8 +14,7 @@ def search(filename: str, general: dict | None = None, video: dict | None = None
                                 audio_track=[], subtitle_track=[])
     media = SimpleNamespace(mediafile=mediafile, torrent_pack=False, resolution="1080p", pack=None)
     return SearchTags(filename=filename, title="Movie", year=2020, season=None, episode=None, media=media,
-                      tags_position=POSITION, tags_list=TAGS_LIST, sign_list={}, ban_list={"dummy": "banned"},
-                      releaser_sign="")
+                      tags_position=POSITION, releaser_sign="")
 
 
 def test_the_source_of_the_name_wins():
@@ -65,7 +63,7 @@ def test_an_x265_encode_without_source_is_a_bluray_encode():
     tags = search(f"{name}.mkv", general={"movie_name": name},
                   video={"format": "HEVC", "writing_library": "x265 4.1+222-afa0028",
                          "encoding_settings": X265_SETTINGS})
-    assert tags.process()[0] == "Movie 2020 BluRay x265"
+    assert tags.process()[0] == "Movie 2020 BluRay x265-Sp33dy94-MIRCrew"
     assert tags.mediainfo_tags == {"source": ["BluRay"]}
     itt = TRACKData.load_from_module(tracker_name="ITT")
     assert itt.filter_type("BluRay", name, f"/movies/{name}.mkv") == 3
@@ -76,7 +74,7 @@ def test_h264_in_the_name_without_source_and_signature_is_a_web_dl():
     name = "Sunny Dancer (2026) 1080p H264 iTA EnG AC3 Sub iTA EnG-MIRCrew"
     tags = search(f"{name}.mkv", general={"movie_name": "Sunny Dancer (2026) MIRCrew"},
                   video={"title": "Sunny Dancer (2026) MIRCrew", "format_settings": "CABAC / 4 Ref Frames"})
-    assert tags.process()[0] == "Movie 2020 WEB-DL H.264"
+    assert tags.process()[0] == "Movie 2020 WEB-DL H.264-MIRCrew"
     assert tags.mediainfo_tags == {"source": ["WEB-DL"]}
     assert tags.assumed_web_dl is True and tags.assumed_encode is False
     # The WEB-DL read from the name doesn't ask for moderation
@@ -99,7 +97,7 @@ def test_h26x_in_the_name_without_signature_is_a_web_dl(filename, video, expecte
 
 @pytest.mark.parametrize("filename, video, expected", [
     # The x264 header removed from the video track (issue #141): x264 in the name is the releaser's encode
-    ("Apocalypse Z - New World (2026) 1080p x264 iTA EnG Spa AC3-MIRCrew.mkv", {}, "Movie 2020 BluRay x264"),
+    ("Apocalypse Z - New World (2026) 1080p x264 iTA EnG Spa AC3-MIRCrew.mkv", {}, "Movie 2020 BluRay x264-MIRCrew"),
     # AVC/HEVC in the name are not the spelling of a WEB-DL
     ("Movie 2020 1080p AVC ITA.mkv", {}, "Movie 2020 BluRay x264"),
     ("Movie 2020 1080p HEVC ITA.mkv", {"format": "HEVC"}, "Movie 2020 BluRay x265"),

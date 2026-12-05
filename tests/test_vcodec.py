@@ -6,7 +6,6 @@ import pytest
 from ittup.common import tags
 from ittup.common.settings import Validate
 from ittup.common.tags import SearchTags
-from ittup.common.trackers.tags_list import TAGS_LIST
 
 TAGS_POSITION = ["title", "year", "part", "version", "resolution", "uhd", "platform", "source", "remux",
                  "multi", "acodec", "channels", "flag", "subtitle", "hdr", "vcodec"]
@@ -32,8 +31,7 @@ def search_tags(filename: str, video_format: str | None, writing_library: str = 
     mediafile = SimpleNamespace(video_track=video_track, audio_track=[], subtitle_track=[])
     media = SimpleNamespace(mediafile=mediafile, torrent_pack=False, resolution="1080p", pack=None)
     search = SearchTags(filename=filename, title="Movie", year="2020", season=None, episode=None, media=media,
-                        tags_position=list(tags_position or TAGS_POSITION), tags_list=TAGS_LIST, sign_list={},
-                        ban_list={"dummy": "banned"}, releaser_sign="")
+                        tags_position=list(tags_position or TAGS_POSITION), releaser_sign="")
     search.process()
     return search
 
@@ -237,7 +235,7 @@ def test_web_dl_encoded_with_crf_is_a_possible_webrip(warnings):
     # The title doesn't change: the staff decides
     assert search.tags_dict["vcodec"] == "H.264"
     assert search.tags_dict["source"] == ["WEB-DL"]
-    assert search.ordered_title()[0].endswith("WEB-DL SDR H.264")
+    assert search.ordered_title()[0].endswith("WEB-DL SDR H.264-Dr4gon")
     webrip = [message for message in warnings if "possible WEBRip" in message]
     assert len(webrip) == 1 and "crf=21.0" in webrip[0]
     assert search.review_reasons == ["possible WEBRip: x264 crf=21.0, no VBV"]

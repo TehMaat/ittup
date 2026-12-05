@@ -6,6 +6,7 @@ import pytest
 
 from ittup.common import settings
 from ittup.common.tags import SearchTags
+from ittup.common.trackers.signs_list import SIGNS_LIST
 
 
 @pytest.mark.parametrize("name, releaser", [
@@ -34,6 +35,9 @@ from ittup.common.tags import SearchTags
     ("Titolo 1990 1080p Remux vu.mkv", ""),
     ("Film.2024.1080p.WEB-DL.H264.ITA.ENG.SUBS.mkv", ""),
     ("Film.2024.1080p.BluRay.x264.DTS-HD.MA.5.1.mkv", ""),
+    # A video codec, also when the releasers list has it
+    ("Film.2024.DVDRip.XviD.avi", ""),
+    ("Film 2024 1080p XviD.mkv", ""),
 ])
 def test_the_releaser_of_the_file_name(name, releaser):
     assert SearchTags.detect_releaser(name) == releaser
@@ -88,10 +92,6 @@ def test_the_lists_of_unit3dup_are_not_copied(tmp_path, monkeypatch):
                         {name: new / path.name for name, path in settings.LEGACY_CONFIG_FILES.items()})
     settings.Load.migrate_legacy_config()
     assert sorted(path.name for path in new.iterdir()) == ["ittup.json"]
-import pytest
-
-from ittup.common.tags import SearchTags
-from ittup.common.trackers.signs_list import SIGNS_LIST
 
 
 @pytest.mark.parametrize("name, sign", [
@@ -102,16 +102,25 @@ from ittup.common.trackers.signs_list import SIGNS_LIST
     ("Movie.2020.1080p.BluRay.x264-ARTEMIX.MIRCREW.mkv", "-ARTEMIX.MIRCREW"),
     ("Movie.2020.1080p.BluRay.x264-MIRCrew.mkv", "-MIRCrew"),
     ("Movie.2020.1080p.BluRay.x264-CreW.mkv", "-CreW"),
-    # The sign must be at the end of the name
-    ("Crew.2020.1080p.WEB-DL.H264-UNKNOWN.mkv", ""),
+    # A group that isn't in the list is read from the name too (#112)
+    ("Crew.2020.1080p.WEB-DL.H264-UNKNOWN.mkv", "-UNKNOWN"),
 ])
 def test_detect_releaser(name, sign):
-    assert SearchTags.detect_releaser(name, SIGNS_LIST) == sign
+    assert SearchTags.detect_releaser(name) == sign
+
+
+@pytest.mark.parametrize("name, sign", [
+    ("Movie.2020.1080p.WEB-DL.H264-iDN_CreW", "-iDN_CreW"),
+    # The sign must be at the end of the name
+    ("Crew.2020.1080p.WEB-DL.H264-UNKNOWN", ""),
+])
+def test_sign_at_the_end(name, sign):
+    assert SearchTags.sign_at_the_end(name, SIGNS_LIST) == sign
 
 
 def test_a_sign_appearing_earlier_is_still_found_at_the_end():
-    assert SearchTags.detect_releaser("Crew.Movie.2020.1080p-CreW.mkv", {"CREW": "releaser"}) == "-CreW"
+    assert SearchTags.sign_at_the_end("Crew.Movie.2020.1080p-CreW", {"CREW": "releaser"}) == "-CreW"
 
 
 def test_a_sign_made_only_of_separators_matches_nothing():
-    assert SearchTags.detect_releaser("Movie.2020.1080p-GRP.mkv", {"-": "releaser", " ": "releaser"}) == ""
+    assert SearchTags.sign_at_the_end("Movie.2020.1080p-GRP", {"-": "releaser", " ": "releaser"}) == ""

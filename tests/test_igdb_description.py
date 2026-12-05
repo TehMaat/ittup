@@ -14,7 +14,8 @@ from ittup.common.external_services.imageHost import ImgBB
 
 from test_igdb_game import igdb_game
 
-HOST_KEYS = ["IMGBB_KEY", "FREE_IMAGE_KEY", "LENSDUMP_KEY", "PTSCREENS_KEY", "IMGFI_KEY", "PASSIMA_KEY", "IMARIDE_KEY"]
+HOST_KEYS = ["IMGBB_KEY", "FREE_IMAGE_KEY", "LENSDUMP_KEY", "PTSCREENS_KEY", "ONLYIMAGE_KEY", "PASSIMA_KEY",
+             "IMARIDE_KEY"]
 
 
 class FakeIGDBImages:
@@ -69,7 +70,8 @@ def test_the_sections_in_order(hosts):
     assert positions == sorted(positions)
     assert description.count("[img=400]") == 2
     assert "images.igdb.com" not in description
-    assert "t_cover_big/co7497" in hosts["uploads"][0]
+    # The images upload in parallel: the order of the uploads is not fixed
+    assert any("t_cover_big/co7497" in source for source in hosts["uploads"])
 
 
 def test_the_information_table(hosts):

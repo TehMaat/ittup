@@ -7,6 +7,7 @@ import json
 from ittup.common.external_services.igdb.core.models.search import Game
 from ittup.common.trackers.trackers import TRACKData
 from ittup.common.about import APP_NAME, REPO_URL
+from ittup.common.utility import System
 
 from ittup.core.pvtTracker import Unit3d
 from ittup.core.pvtDocu import PdfImages
@@ -138,8 +139,16 @@ class UploadBot:
         return 1
 
     def resolution_id(self) -> int | None:
+        """
+        Tracker ID of the resolution. A resolution the tracker doesn't have is sent as 'altro' (Altro),
+        so the upload goes on and the uploader can fix it on the tracker
+        """
         value = self.content.resolution
         _id = self.tracker_data.resolution.get(value)
+        if not _id:
+            _id = self.tracker_data.resolution.get(System.NO_RESOLUTION)
+            custom_console.bot_warning_log(f"Resolution '{value}' unknown to the tracker: sent as"
+                                           f" '{System.NO_RESOLUTION}', fix it on the tracker if needed")
         if not _id:
             custom_console.bot_error_log(f"Resolution ID {value} not found")
         return _id
@@ -183,8 +192,9 @@ class UploadBot:
         else:
             return None
 
-        if self.resolution_id():
-            self.tracker.data["resolution_id"] = self.resolution_id()
+        resolution_id = self.resolution_id()
+        if resolution_id:
+            self.tracker.data["resolution_id"] = resolution_id
         else:
             return None
 
@@ -192,13 +202,12 @@ class UploadBot:
 
     def data_game(self, igdb: Game) -> Unit3d | None:
 
-        igdb_platform = self.content.platform_list[0].lower() if self.content.platform_list else ''
         self.tracker.data["name"] = self.content.display_name
         self.tracker.data["tmdb"] = 0
         self.tracker.data["category_id"] = self.tracker_data.category.get(self.content.category)
         self.tracker.data["anonymous"] = int(config_settings.user_preferences.ANON)
         self.tracker.data["description"] = igdb.description + self.sign if igdb else "Sorry, there is no valid IGDB"
-        self.tracker.data["type_id"] = self.tracker_data.type_id.get(igdb_platform) if igdb_platform else 1
+        self.tracker.data["type_id"] = self.tracker_data.game_type(self.content.platform_list)
         self.tracker.data["igdb"] = igdb.id if igdb else 1  # need zero not one ( fix tracker)
         self.tracker.data["internal"] = self.internal()
         self.tracker.data["free"] = self.freeleech()

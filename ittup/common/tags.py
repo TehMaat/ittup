@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import math
 import re
 
 import babelfish
@@ -6,7 +7,7 @@ import guessit
 
 from ittup.common.trackers.signs_list import SIGNS_LIST
 from ittup.common.trackers.tags_list import TAGS_LIST
-from ittup.common.utility import ManageTitles
+from ittup.common.utility import ManageTitles, System
 from ittup.common.mediainfo import MediaFile
 from ittup.common.rename import TitleInfo
 from ittup.core.media import Media
@@ -18,6 +19,11 @@ HDR10PLUS_FORMATS = ("SMPTE ST 2094", "SMPTE ST 2094 APP 4")
 HDR10_FORMATS = ("SMPTE ST 2086",)
 # Parts with no HDR tag of their own: the Blu-ray compatibility of Dolby Vision profile 7
 NEUTRAL_HDR_FORMATS = ("", "BLU-RAY")
+# MediaInfo names of the HLG transfer (ARIB STD-B67)
+HLG_TRANSFERS = ("HLG", "ARIB STD-B67")
+# ABR/2-pass with a VBV limit above this many times the average bitrate: the limit is the maximum of the level
+# (e.g. 50000 for 4.1 Main), not the cap of a streaming service, which stays close to the average (1-3 times)
+VBV_RATIO_MAX = 4
 
 
 def hdr_part(part: str) -> str | None:
@@ -54,6 +60,16 @@ def hdr_tag(*formats: str) -> tuple[str, list[str]]:
     base = next((tag for tag in ("HDR10+", "HDR10", "HDR") if tag in tags), "")
     tag = " ".join(t for t in ("DV" if "DV" in tags else "", base) if t)
     return tag or "HDR", unknown
+
+
+def is_hlg(*transfers: str) -> bool:
+    """
+    True when one of the MediaInfo transfer characteristics is HLG. Each field can hold more values split on
+    " / " (e.g. 'HLG / BT.2020 (10-bit)': the stream signals BT.2020 in the VUI and HLG in the alternative
+    transfer characteristics SEI), and the HLG of the stream can be only in 'transfer_characteristics_original'
+    """
+    return any(part.strip().upper() in HLG_TRANSFERS
+               for transfer in transfers for part in str(transfer or "").split(" / "))
 
 
 audio_translate = {
@@ -108,7 +124,7 @@ video_codec_labels = {
 }
 
 # x264, x.264, H264, H.265, AVC, HEVC... in the file name
-NAME_CODEC_PATTERN = re.compile(r'(?<![a-z0-9])(?:[xh][._ -]?26([45])|(avc)|(hevc))(?![a-z0-9])', re.IGNORECASE)
+NAME_CODEC_PATTERN = re.compile(r'(?<![a-z0-9])(?:([xh])[._ -]?26([45])|(avc)|(hevc))(?![a-z0-9])', re.IGNORECASE)
 
 # The tags of a release name start at the year, the season or the resolution after the title
 RELEASE_TAGS_START = re.compile(r"(?<![^\W_])(?:(?:19|20)\d{2}|S\d{1,2}(?:E\d+)?|\d{3,4}[pi])(?![^\W_])",
@@ -130,7 +146,10 @@ TAG_NORMALIZE = {
 VIDEO_EXTENSION = re.compile(r"\.(?:mp4|mkv|avi|mov|wmv|flv|webm|mpeg|mpg|m4v|m2ts|ts|3gp)$", re.IGNORECASE)
 # Words guessit reads as a release group at the end of a name that are not one ('Film.H264-MULTI'), and the
 # tags of the title ('Film.1990.REMUX.VU')
-NOT_A_GROUP = {"MULTI", "DUAL", "SUB", "SUBS", "SUBITA", "ITALIAN", "ENGLISH"} | {tag.upper() for tag in TAGS_LIST}
+# The video codecs written in a name: never a release group, also when SIGNS_LIST has them ('XVID')
+VIDEO_CODECS = {"XVID", "DIVX", "H264", "H265", "HEVC", "AVC", "AV1"}
+NOT_A_GROUP = ({"MULTI", "DUAL", "SUB", "SUBS", "SUBITA", "ITALIAN", "ENGLISH"} | VIDEO_CODECS
+               | {tag.upper() for tag in TAGS_LIST})
 
 
 class SearchTags(object):
@@ -151,6 +170,10 @@ class SearchTags(object):
         self.name_family: str | None = None
         # The source and remux tags read from MediaInfo when the file name has no source
         self.mediainfo_tags: dict[str, list[str]] = {}
+        # No source in the name nor in MediaInfo: the H.264/H.265 video is taken as an encode of a Blu-ray
+        self.assumed_encode = False
+        # No source in the name nor in MediaInfo, no encoder signature and H264/H.265 in the name: a WEB-DL
+        self.assumed_web_dl = False
         self.original_language: str = DEFAULT_ORIGINAL_LANGUAGE
         # Why the file may not be what its name says (es. a fake REMUX): the upload asks for moderation
         self.review_reasons: list[str] = []
@@ -239,8 +262,8 @@ class SearchTags(object):
                 norm = self.normalize_video_encoder(tag)
             else:
                 norm = re.escape(tag)
-            # Save a regex pattern for each category
-            patterns.append([norm, category])
+            # Save a regex pattern for each category, with the tag as the tags list writes it
+            patterns.append([norm, category, tag])
 
         # NFRip -> NF WEBRip: the streaming platform and the source
         text = self.expand_platform_rip(text)
@@ -248,12 +271,12 @@ class SearchTags(object):
         # Run regex: a tag is delimited by anything but a letter or a digit ('Titolo_1990_BDRip_1080p')
         tags = {}
         positions = {}
-        for p, category in patterns:
+        for p, category, tag in patterns:
             regex = re.compile(r'(?<![^\W_])' + p + r'(?![^\W_])', re.IGNORECASE)
             match = regex.search(text)
             if match:
-                # Normalize Tag_list
-                tags.setdefault(category, []).append(TAG_NORMALIZE.get(match.group(0).upper(), match.group(0)))
+                # The title writes the tag as the tags list does, not as the file name ('Repack' -> 'REPACK')
+                tags.setdefault(category, []).append(TAG_NORMALIZE.get(tag.upper(), tag))
                 positions.setdefault(category, []).append(match.start())
         # Remux tags in the order of the name, but always 'VU REMUX' (the ItaTorrents type), never 'REMUX VU'
         if len(tags.get('remux', [])) > 1:
@@ -288,13 +311,23 @@ class SearchTags(object):
             if found:
                 self.mediainfo_tags = found
                 self.tags_dict.update({category: list(tags) for category, tags in found.items()})
-                custom_console.bot_log(f"Source not in the file name: '{' '.join(sum(found.values(), []))}'"
-                                       f" from MediaInfo")
+                source = ' '.join(sum(found.values(), []))
+                if self.assumed_encode:
+                    custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
+                                           f" (x264/x265 signature or codec in the name)")
+                elif self.assumed_web_dl:
+                    custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' from the"
+                                           f" H.264/H.265 codec in the name (no x264/x265 signature)")
+                else:
+                    custom_console.bot_log(f"Source not in the file name: '{source}' from MediaInfo")
 
         # Read the release type before 'remux' gets the REMUX tag appended below
         self.release_type = self.detect_release_type(
             self.tags_dict.get('source', []) + self.tags_dict.get('remux', [])
         )
+        if self.assumed_encode:
+            # The title writes x264/x265 as the tracker type Encode, even when the encoder signature was removed
+            self.release_type = "encode"
 
         if norm:
             # Skip if it is part of title es: "Wicked.Parte.2.2025.iTA" Title = Wicked Parte 2
@@ -508,9 +541,38 @@ class SearchTags(object):
         if 'blu-ray' in medium or 'bluray' in medium:
             # The video track copied from the disc is a remux, re-encoded it is an encode of the Blu-ray
             return {'source': ['BluRay']} if encoded else {'source': ['BluRay'], 'remux': ['REMUX']}
-        if 'dvd' in medium and encoded:
-            return {'source': ['DVDRip']}
+        if 'dvd' in medium:
+            return {'source': ['DVDRip']} if encoded else {}
+        if self.no_source_web_dl(video):
+            # The releaser writes H.264/H.265 for the stream of the service and x264/x265 for their own encode
+            self.assumed_web_dl = True
+            return {'source': ['WEB-DL']}
+        if self.no_source_encode(video):
+            # The tracker type Encode is the encode of a Blu-ray (WEBRip, BDRip and DVDRip have their own type)
+            self.assumed_encode = True
+            return {'source': ['BluRay']}
         return {}
+
+    def no_source_encode(self, video: dict) -> bool:
+        """
+        Neither the name nor MediaInfo tell the source: an H.264/H.265 video is an encode when the video track has
+        the x264/x265 signature or the name writes the codec (the codec in the name makes the tracker type Encode).
+        Without both the video stays as it is (es. 'H.264')
+        """
+        video_format = str(video.get('format') or '')
+        family = video_family.get(video_format) if video_format else self.name_family
+        return bool(family) and (self.encoder_signature(video) is not None or self.name_family is not None)
+
+    def no_source_web_dl(self, video: dict) -> bool:
+        """
+        Neither the name nor MediaInfo tell the source: an H.264/H.265 video is a WEB-DL when the video track has no
+        x264/x265 signature and the name writes the codec as H264, H.264, H265 or H.265 (the releaser's spelling of
+        the stream of a service). x264/x265, AVC/HEVC or a signature keep it an encode (no_source_encode)
+        """
+        video_format = str(video.get('format') or '')
+        family = video_family.get(video_format) if video_format else self.name_family
+        return (bool(family) and self.encoder_signature(video) is None
+                and self.name_web_codec(self.filename) and self.name_family is not None)
 
     @staticmethod
     def detect_release_type(tags: list) -> str | None:
@@ -534,14 +596,23 @@ class SearchTags(object):
         """
         families = {str(tag)[-3:] for tag in name_encoders}
         for match in NAME_CODEC_PATTERN.finditer(filename):
-            if match.group(1):
-                families.add(f"26{match.group(1)}")
-            elif match.group(2):
+            if match.group(2):
+                families.add(f"26{match.group(2)}")
+            elif match.group(3):
                 families.add("264")
             else:
                 families.add("265")
         families &= {"264", "265"}
         return families.pop() if len(families) == 1 else None
+
+    @staticmethod
+    def name_web_codec(filename: str) -> bool:
+        """
+        The file name writes the codec only as H264, H.264, H265 or H.265: not x264/x265, AVC or HEVC
+        """
+        spellings = {(match.group(1) or match.group(3) or match.group(4)).lower()
+                     for match in NAME_CODEC_PATTERN.finditer(filename)}
+        return spellings == {"h"}
 
     def web_dl_source(self) -> bool:
         """
@@ -576,8 +647,12 @@ class SearchTags(object):
     @staticmethod
     def home_encode_settings(video: dict) -> str | None:
         """
-        x264/x265 settings of an encode with CRF and no VBV limit (es. 'x264 crf=21.0, no VBV'), None otherwise.
-        A streaming service always caps the bitrate (VBV): a WEB-DL with these settings was encoded again
+        x264/x265 settings of an encode made at home, None otherwise:
+        - CRF with no VBV limit (es. 'x264 crf=21.0, no VBV')
+        - ABR or 2-pass with no VBV limit (es. 'x264 2pass bitrate=3270, no VBV'), or with a limit more than
+          VBV_RATIO_MAX times the average bitrate (es. 'x264 abr bitrate=4400, vbv_maxrate=50000')
+        A streaming service always caps the bitrate close to the average (VBV): a WEB-DL with these settings
+        was encoded again. Missing or unreadable values give None: better a missed warning than a false one
         """
         family = SearchTags.encoder_signature(video)
         if not family:
@@ -587,17 +662,38 @@ class SearchTags(object):
             key, separator, value = item.strip().partition('=')
             if separator:
                 settings[key.strip().lower()] = value.strip()
-        if settings.get('rc', '').lower() != 'crf' or not settings.get('crf'):
-            return None
         # x264 writes vbv_maxrate only with a limit, x265 always writes vbv-maxrate (0 = no limit)
-        maxrate = settings.get('vbv_maxrate', settings.get('vbv-maxrate'))
-        if maxrate is not None:
-            try:
-                if float(maxrate) > 0:
-                    return None
-            except ValueError:
+        maxrate_key = 'vbv_maxrate' if 'vbv_maxrate' in settings else 'vbv-maxrate'
+        maxrate = SearchTags.setting_number(settings.get(maxrate_key, '0'))
+        if maxrate is None:
+            return None
+        rc = settings.get('rc', '').lower()
+        if rc == 'crf':
+            if not settings.get('crf') or maxrate > 0:
                 return None
-        return f"x{family} crf={settings['crf']}, no VBV"
+            return f"x{family} crf={settings['crf']}, no VBV"
+        if rc not in ('abr', '2pass'):
+            return None
+        bitrate = SearchTags.setting_number(settings.get('bitrate', ''))
+        if not bitrate or bitrate <= 0:
+            return None
+        description = f"x{family} {rc} bitrate={settings['bitrate']}"
+        if maxrate <= 0:
+            return f"{description}, no VBV"
+        if maxrate > VBV_RATIO_MAX * bitrate:
+            return f"{description}, {maxrate_key}={settings[maxrate_key]}"
+        return None
+
+    @staticmethod
+    def setting_number(value: str) -> float | None:
+        """
+        Number of an x264/x265 setting ('4400' -> 4400.0), None when it isn't a finite number
+        """
+        try:
+            number = float(value)
+        except ValueError:
+            return None
+        return number if math.isfinite(number) else None
 
     @staticmethod
     def normalize_other_codec(video: dict, filename: str) -> str:
@@ -668,6 +764,7 @@ class SearchTags(object):
                 matrix_coefficients = video.get('matrix_coefficients', "")
                 bit_depth = video.get('bit_depth', "")
                 transfer_characteristics = video.get('transfer_characteristics', "")
+                transfer_characteristics_original = video.get('transfer_characteristics_original', "")
                 # Check hdr
                 if hdr_format_commercial or hdr_format:
                     hdr, unknown = hdr_tag(hdr_format_commercial, hdr_format)
@@ -689,6 +786,9 @@ class SearchTags(object):
                     return {category: hdr}
                 else:
                     if "2020" in colour_primaries and "2020" in matrix_coefficients:
+                        # HLG has no HDR metadata, so MediaInfo has no HDR format: only the transfer tells it
+                        if is_hlg(transfer_characteristics, transfer_characteristics_original):
+                            return {category: 'HLG'}
                         if bit_depth == 10 and transfer_characteristics.strip() == 'PQ':
                             return {category: 'PQ10'}
                         else:
@@ -702,7 +802,8 @@ class SearchTags(object):
 
     def mediainfo_uhd(self, category: str) -> dict:
         """
-        identify resolution based on Height and Width tolerance 5%
+        The resolution and its UHD/FullHD/HD/SD tag. An unknown resolution ('altro': MediaInfo has no width)
+        is not written, and a resolution with no tag has only the resolution
         """
         mapping = {
             '2160p': 'UHD',
@@ -714,10 +815,13 @@ class SearchTags(object):
             '480p': 'SD',
             '480i': 'SD',
         }
-        return {
-            'resolution': self.media.resolution,
-            'uhd': mapping.get(self.media.resolution, 'unknown')
-        }
+        resolution = self.media.resolution
+        if not resolution or str(resolution).lower() == System.NO_RESOLUTION:
+            return {}
+        tags = {'resolution': resolution}
+        if resolution in mapping:
+            tags['uhd'] = mapping[resolution]
+        return tags
 
     @staticmethod
     def detect_releaser(name: str) -> str:
@@ -735,20 +839,23 @@ class SearchTags(object):
         if isinstance(group, str) and SearchTags.is_release_group(group, base_name):
             return f"-{group}"
 
-        for sign in sorted(SIGNS_LIST, key=len, reverse=True):
-            match = re.search(r"(?<![^\W_])" + re.escape(sign) + r"\]?$", base_name, re.IGNORECASE)
-            if match:
-                return f"-{base_name[match.start():match.end()].rstrip(']')}"
-        # Search for the sign at the end of base_name: '-', '_', '.' and spaces between the words of a sign
-        # are interchangeable, so 'IDN-CREW' also finds 'iDN_CreW' instead of stopping at 'CreW'
-        for token in tokens_signs_list_sorted:
-            words = [word for word in re.split(r"[-_. ]+", str(token)) if word]
+        return SearchTags.sign_at_the_end(base_name, [sign for sign in SIGNS_LIST if sign.upper() not in VIDEO_CODECS])
+
+    @staticmethod
+    def sign_at_the_end(base_name: str, signs) -> str:
+        """
+        The longest sign of signs at the end of base_name, after a separator, with a '-' before it. '' when none is
+        """
+        # '-', '_', '.' and spaces between the words of a sign are interchangeable, so 'IDN-CREW' also finds
+        # 'iDN_CreW' instead of stopping at 'CreW'
+        for sign in sorted(signs, key=len, reverse=True):
+            words = [word for word in re.split(r"[-_. ]+", str(sign)) if word]
             if not words:
                 continue
-            pattern = r"[-_. ]+".join(re.escape(word) for word in words) + "$"
+            pattern = r"(?<![^\W_])" + r"[-_. ]+".join(re.escape(word) for word in words) + r"\]?$"
             match = re.search(pattern, base_name, re.IGNORECASE)
             if match:
-                return f"-{match.group(0)}"
+                return f"-{match.group(0).rstrip(']')}"
         return ""
 
     @staticmethod
@@ -759,6 +866,10 @@ class SearchTags(object):
         if not re.search(r"[-. _\[]" + re.escape(group) + r"\]?$", base_name, re.IGNORECASE):
             return False
         if group.upper() in NOT_A_GROUP:
+            return False
+        # A group with a tag among its words took part of the name with it: 'Sub - iDN_CreW' from '..Sub - iDN_CreW'
+        words = [word for word in re.split(r"[-_. ]+", group) if word]
+        if len(words) > 1 and any(word.upper() in NOT_A_GROUP for word in words):
             return False
         for language in (babelfish.Language.fromalpha3b, babelfish.Language.fromalpha2):
             try:

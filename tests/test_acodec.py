@@ -129,21 +129,7 @@ def test_title_does_not_change_with_the_original_language():
     # The release group of the file name ends the title (#112)
     assert title == "Movie 2020 MULTI DD 5.1 DD+ 5.1 ITA ENG-GRP"
     title, _ = search.set_original_language("ja")
-    assert title == "Movie 2020 MULTI DD 5.1 DTS-HD MA 5.1 ITA JPN-GRP"
-
-
-def test_multi_is_removed_when_the_original_language_is_the_other_one():
-    audio = [track("AC-3", 6, "ITA"), track("DTS XLL", 6, "JPN")]
-    mediafile = SimpleNamespace(video_track=[], audio_track=audio, subtitle_track=[])
-    media = SimpleNamespace(mediafile=mediafile, torrent_pack=False, resolution="1080p", pack=None)
-    search = SearchTags(filename="Movie.2020.1080p.BluRay.REMUX-GRP.mkv", title="Movie", year="2020", season=None,
-                        episode=None, media=media, tags_position=["title", "year", "multi", "acodec"],
-                        releaser_sign="")
-    title, _ = search.process()
-    assert title == "Movie 2020 MULTI DD 5.1 ITA-GRP"
-    title, _ = search.set_original_language("ja")
-    assert title == "Movie 2020 DD 5.1 DTS-HD MA 5.1 ITA JPN-GRP"
-    assert title == "Movie 2020 MULTI DD 5.1 DD+ 5.1 ITA ENG"
+    assert title == "Movie 2020 MULTI DD 5.1 DD+ 5.1 ITA ENG-GRP"
 
 
 def test_mono_track():

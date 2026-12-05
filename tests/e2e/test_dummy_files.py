@@ -225,6 +225,8 @@ def test_tag_and_the_lists_of_the_old_versions(home, media):
     assert upload["name"] == "Film Finto 2020 1080p FullHD WEB-DL AAC 2.0 ITA SDR H.264-NAHOM"
     assert "arenolongerused" in "".join(run.output.split())
     assert (home / "ittup_config" / "ban_list.json").exists()
+
+
 def test_folder_mode_stops_on_a_series_with_a_folder_for_each_season(home, shows):
     """ #116: -f uploads the files of a folder, not the seasons in its subfolders """
     run = ittup(home, "-f", str(shows / "tv" / SERIES), "-noseed")

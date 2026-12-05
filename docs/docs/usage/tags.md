@@ -14,6 +14,8 @@ When TMDB finds the movie or TV show, the title is the **Italian title from TMDB
 
 The title from the name keeps the special characters written in it: `Spider-Man.No.Way.Home.2021` gives `Spider-Man No Way Home`, `Mission: Impossible - Dead Reckoning (2023)` keeps the colon and the dash.
 
+The tags of the file name are found whatever their case, and the title writes them as the tags list of ITTup does: `Movie.2020.Repack…` and `Movie.2020.repack…` both give `REPACK`, `Remux` gives `REMUX`, `Amzn` gives `AMZN`. A few sources have a fixed spelling: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`.
+
 ## Season and episode packs
 
 A season pack is written `S04`, an episode pack `S04E01-06`, also when the name has a space or a dot between season and episodes (`S04 E01-06`, `S04.E01-06`). On the tracker both have episode number `0` (pack). When the pack has every episode of a season that TMDB has concluded (`S04E01-10` of a 10-episode season), the title says just `S04`.
@@ -47,7 +49,7 @@ The release type, read from the source/remux tags of the file name, decides how 
 | WEB-DL | `WEB-DL`, `WEB`, `WEBDL`, `WEB-DLMUX`, `WEBMUX`, `DLMUX`, `HDTV` | `H.264` / `H.265` |
 | Encode | `ENCODE`, `WEBRIP`, `BDRIP`, `BRRIP`, `DVDRIP`, `UHDRIP`, `FHDRIP`, `WEB-DLRIP` | `x264` / `x265` |
 
-With `BLURAY` alone, or no release type in the name, the bot looks at the encoder written by MediaInfo: `x264` / `x265` if it finds the x264/x265 signature, `H.264` / `H.265` otherwise. On an untouched release the x264/x265 signature doesn't change the title: it shows a "possible fake REMUX" warning and sends the upload to [moderation](upload.md#moderation). On a WEB-DL (or DLMux, WEBMux) the bot reads the encoding settings: x264/x265 with CRF and no VBV limit means the video was encoded again, since a streaming service always caps the bitrate. The title doesn't change, a "possible WEBRip" warning is shown and the upload goes to moderation. The x264 signature alone is fine: some services encode with x264. Other codecs (AV1, VP9, VC-1, MPEG-2, XviD…) are written as they are.
+With `BLURAY` alone, or no release type in the name, the bot looks at the encoder written by MediaInfo: `x264` / `x265` if it finds the x264/x265 signature, `H.264` / `H.265` otherwise. On an untouched release the x264/x265 signature doesn't change the title: it shows a "possible fake REMUX" warning and sends the upload to [moderation](upload.md#moderation). On a WEB-DL (or DLMux, WEBMux) the bot reads the encoding settings: x264/x265 with CRF and no VBV limit, or with ABR/2-pass and no VBV limit or a limit more than 4 times the average bitrate, means the video was encoded again, since a streaming service always caps the bitrate close to the average. The title doesn't change, a "possible WEBRip" warning is shown and the upload goes to moderation. The x264 signature alone is fine: some services encode with x264. Other codecs (AV1, VP9, VC-1, MPEG-2, XviD…) are written as they are.
 
 ## Source and tracker type
 
@@ -64,7 +66,13 @@ When the file name has no source, the bot tries to read it from MediaInfo and wr
 - the release name many files keep in their metadata title (e.g. `Movie.2020.1080p.WEB-DL.H.264-GRP` → `WEB-DL`). A plain title, with no year, season or resolution, is ignored
 - the disc the video was ripped from (`Original source medium`, written by MakeMKV and similar tools): `Blu-ray` with the video track copied as it is becomes `BluRay REMUX`, re-encoded with x264/x265 `BluRay`; a re-encoded DVD becomes `DVDRip`
 
-When MediaInfo doesn't tell the source, the title stays without it. The log shows `Source not in the file name: '...' from MediaInfo`.
+When MediaInfo doesn't tell the source either, an H.264/H.265 video follows how the releaser wrote the codec in the name:
+
+- `H264`, `H.264`, `H265` or `H.265`, with no x264/x265 signature in the video track: the stream of a service, `WEB-DL H.264` / `WEB-DL H.265` and the WEB-DL type
+- `x264`, `x265`, `AVC` or `HEVC`, or the x264/x265 signature in the video track (whatever the name says): an encode, `BluRay x264` / `BluRay x265` and the Encode type
+- no codec in the name and no signature: the title stays without source (`H.264` / `H.265`)
+
+The log shows where the source comes from (`Source not in the file name: '...' from MediaInfo`, or `Source not in the file name nor in MediaInfo: '...'` with the reason).
 
 ## Audio codec
 

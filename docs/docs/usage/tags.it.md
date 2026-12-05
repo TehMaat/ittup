@@ -14,6 +14,8 @@ Quando TMDB trova il film o la serie, il titolo è il **titolo italiano di TMDB*
 
 Il titolo ricavato dal nome mantiene i caratteri speciali scritti nel nome: `Spider-Man.No.Way.Home.2021` diventa `Spider-Man No Way Home`, `Mission: Impossible - Dead Reckoning (2023)` mantiene i due punti e il trattino.
 
+I tag del nome del file vengono trovati con qualunque combinazione di maiuscole e minuscole, e il titolo li scrive come la lista dei tag di ITTup: `Movie.2020.Repack…` e `Movie.2020.repack…` danno entrambi `REPACK`, `Remux` dà `REMUX`, `Amzn` dà `AMZN`. Alcune sorgenti hanno una grafia fissa: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`.
+
 ## Pack di stagioni ed episodi
 
 Un pack di stagione si scrive `S04`, un pack di episodi `S04E01-06`, anche quando nel nome c'è uno spazio o un punto tra stagione ed episodi (`S04 E01-06`, `S04.E01-06`). Sul tracker entrambi hanno numero episodio `0` (pack). Quando il pack contiene tutti gli episodi di una stagione conclusa su TMDB (`S04E01-10` di una stagione da 10 episodi), il titolo riporta solo `S04`.
@@ -47,7 +49,7 @@ Il tipo di release, letto dai tag source/remux del nome del file, decide come si
 | WEB-DL | `WEB-DL`, `WEB`, `WEBDL`, `WEB-DLMUX`, `WEBMUX`, `DLMUX`, `HDTV` | `H.264` / `H.265` |
 | Encode | `ENCODE`, `WEBRIP`, `BDRIP`, `BRRIP`, `DVDRIP`, `UHDRIP`, `FHDRIP`, `WEB-DLRIP` | `x264` / `x265` |
 
-Con `BLURAY` da solo, o senza tipo di release nel nome, il bot guarda l'encoder scritto nel MediaInfo: `x264` / `x265` se trova la firma x264/x265, altrimenti `H.264` / `H.265`. Su una release untouched la firma x264/x265 non cambia il titolo: mostra un avviso di "possibile falso REMUX" e manda l'upload in [moderazione](upload.md#moderazione). Su un WEB-DL (o DLMux, WEBMux) il bot legge le impostazioni di encoding: x264/x265 con CRF e senza limite VBV vuol dire che il video è stato ricodificato, perché un servizio di streaming limita sempre il bitrate. Il titolo non cambia, compare un avviso di "possibile WEBRip" e l'upload va in moderazione. La sola firma x264 va bene: alcuni servizi codificano con x264. Gli altri codec (AV1, VP9, VC-1, MPEG-2, XviD…) vengono scritti così come sono.
+Con `BLURAY` da solo, o senza tipo di release nel nome, il bot guarda l'encoder scritto nel MediaInfo: `x264` / `x265` se trova la firma x264/x265, altrimenti `H.264` / `H.265`. Su una release untouched la firma x264/x265 non cambia il titolo: mostra un avviso di "possibile falso REMUX" e manda l'upload in [moderazione](upload.md#moderazione). Su un WEB-DL (o DLMux, WEBMux) il bot legge le impostazioni di encoding: x264/x265 con CRF e senza limite VBV, oppure con ABR/2-pass e senza limite VBV o con un limite più di 4 volte il bitrate medio, vuol dire che il video è stato ricodificato, perché un servizio di streaming limita sempre il bitrate vicino al valore medio. Il titolo non cambia, compare un avviso di "possibile WEBRip" e l'upload va in moderazione. La sola firma x264 va bene: alcuni servizi codificano con x264. Gli altri codec (AV1, VP9, VC-1, MPEG-2, XviD…) vengono scritti così come sono.
 
 ## Sorgente e tipo sul tracker
 
@@ -64,7 +66,13 @@ Se il nome del file non ha una sorgente, il bot prova a leggerla dal MediaInfo e
 - il nome della release che molti file conservano nel titolo dei metadati (es. `Film.2020.1080p.WEB-DL.H.264-GRP` → `WEB-DL`). Un titolo semplice, senza anno, stagione o risoluzione, viene ignorato
 - il disco da cui è stato rippato il video (`Original source medium` scritto da MakeMKV e simili): `Blu-ray` con la traccia video copiata così com'è diventa `BluRay REMUX`, ricodificata con x264/x265 `BluRay`; un DVD ricodificato diventa `DVDRip`
 
-Se il MediaInfo non dice la sorgente, il titolo resta senza. Nel log trovi `Source not in the file name: '...' from MediaInfo`.
+Se nemmeno il MediaInfo dice la sorgente, un video H.264/H.265 segue come il releaser ha scritto il codec nel nome:
+
+- `H264`, `H.264`, `H265` o `H.265`, senza la firma x264/x265 nella traccia video: lo stream di un servizio, `WEB-DL H.264` / `WEB-DL H.265` e il tipo WEB-DL
+- `x264`, `x265`, `AVC` o `HEVC`, oppure la firma x264/x265 nella traccia video (qualunque cosa dica il nome): un encode, `BluRay x264` / `BluRay x265` e il tipo Encode
+- nessun codec nel nome e nessuna firma: il titolo resta senza sorgente (`H.264` / `H.265`)
+
+Nel log trovi da dove arriva la sorgente (`Source not in the file name: '...' from MediaInfo`, oppure `Source not in the file name nor in MediaInfo: '...'` con il motivo).
 
 ## Codec audio
 

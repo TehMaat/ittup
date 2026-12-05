@@ -77,7 +77,7 @@ def test_the_source_between_special_characters(filename, expected):
 @pytest.mark.parametrize("filename, expected", [
     ("Titolo 1990 1080p VU REMUX DTS-HD MA 5.1.mkv", "Titolo 1990 VU REMUX"),
     ("Titolo.1990.1080p.REMUX.VU.mkv", "Titolo 1990 VU REMUX"),
-    ("Titolo 1990 1080p Remux vu.mkv", "Titolo 1990 vu Remux"),
+    ("Titolo 1990 1080p Remux vu.mkv", "Titolo 1990 VU REMUX"),
     ("Titolo 1990 1080p BluRay REMUX.mkv", "Titolo 1990 BluRay REMUX"),
 ])
 def test_the_remux_tags_are_vu_remux(filename, expected):
@@ -88,3 +88,19 @@ def test_the_remux_tags_are_vu_remux(filename, expected):
     search = SearchTags(filename=filename, title="Titolo", year=1990, season=None, episode=None, media=media,
                         tags_position=["title", "year", "source", "remux"], releaser_sign="")
     assert search.process()[0] == expected
+
+
+RANMA = "Ranma.1-2.2024.S03E09.Ryoga.Come.Home.1080p.NF.WEB-DL.ENG.ITA.JAP.H264-TBK.mkv"
+
+
+@pytest.mark.parametrize("filename, year", [
+    # guessit reads '1-2.2024' as February 1st 2024: the year is the year of the date
+    (RANMA, 2024),
+    ("Show.2024.02.01.1080p.WEB-DL.mkv", 2024),
+    ("Ranma.2024.S03E09.1080p.mkv", 2024),
+    ("The.Matrix.1999.1080p.BluRay.x264.mkv", 1999),
+    ("Mare.Fuori.S04E01.1080p.mkv", None),
+])
+def test_guessit_year(filename, year):
+    from ittup.common.title import Guessit
+    assert Guessit(filename).guessit_year == year

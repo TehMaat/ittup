@@ -48,6 +48,7 @@ They combine with `-u`, `-f` and `-scan`:
 | `-fl25` `-fl50` `-fl75` `-fl100` | Uploads as **freeleech** 25, 50, 75 or 100% (`--freeleech25`…). The tracker applies it only if your account can set the freeleech |
 | `-int` | Uploads as an **internal release** (`--internal`) |
 | `-mod` | Asks the tracker to **moderate** the upload (`--moderation`): the torrent waits for the staff's approval |
+| `-fres <resolution>` | Uses this **resolution** instead of the one read from MediaInfo (`--force-resolution`): the title, the tracker resolution and the duplicate check follow it. It must be a resolution of the tracker (`4320p`, `2160p`, `1080p`, `1080i`, `720p`, `576p`, `576i`, `480p`, `480i`, `altro`) |
 | `-force <category>` | Forces the category: `movie`, `tv`, `game`, `edicola` (without argument: `movie`) |
 | `-notitle "<title>"` | Uses this title for the TMDB search instead of the one derived from the file name |
 | `-reseed` | Reseed mode ([Reseed](reseed.md)) |
@@ -60,7 +61,7 @@ They combine with `-u`, `-f` and `-scan`:
 When MediaInfo says that a file may not be what its name says, the bot still uploads it but asks the tracker to **moderate** it, even if your account is trusted: a staff member checks it before it goes online. Today this happens for:
 
 - a **possible fake REMUX**: a REMUX whose video track was encoded with x264/x265;
-- a **possible WEBRip**: a WEB-DL, DLMux or WEBMux whose video track was encoded with x264/x265 CRF and no VBV limit, which a streaming service never does.
+- a **possible WEBRip**: a WEB-DL, DLMux or WEBMux whose video track was encoded with x264/x265 CRF and no VBV limit, or with ABR/2-pass and no VBV limit or a limit more than 4 times the average bitrate (the maximum of the level, e.g. `bitrate=4400, vbv_maxrate=50000`). A streaming service always caps the bitrate close to the average.
 
 The log says why:
 

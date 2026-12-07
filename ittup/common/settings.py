@@ -191,6 +191,8 @@ class UserPreferences(BaseModel):
     PERSONAL_RELEASE: bool = False
     AUTO_MODERATION: bool = True
     RENAME_FILES: bool = False
+    # Source of the files whose name and MediaInfo don't tell it (es. 'WEB-DL'), None: deduced from the codec
+    DEFAULT_SOURCE: str | None = None
     CHECK_CORRUPTED: bool = True
     CHECK_CORRUPTED_START: int = 10
     CHECK_CORRUPTED_END: int = 90
@@ -440,6 +442,23 @@ class Validate:
         return title[:20]
 
     @staticmethod
+    def source(value: str, field_name: str) -> str | None:
+        """
+        A source tag of the tags list ('WEB-DL', 'WEBRip', 'BluRay'..), any case. Empty: None
+        """
+        if not isinstance(value, str):
+            print(f"-> Please Fix '{field_name}' ['{value}'] in settings.json")
+            exit(1)
+        value = value.strip()
+        if not value:
+            return None
+        if TAGS_LIST.get(value.upper()) == "source":
+            return value
+        print(f"-> Please Fix '{field_name}' ['{value}'] in settings.json: a source tag (es. WEB-DL, WEBRip,"
+              f" BluRay, HDTV) or empty")
+        exit(1)
+
+    @staticmethod
     def integer(value: int | str, field_name: str) -> int:
         """
         Validates integer
@@ -609,6 +628,9 @@ class Config(BaseModel):
                 if field == 'RELEASER_SIGN':
                     section[field] = Validate.sign(sign=section[field])
 
+                if field == 'DEFAULT_SOURCE':
+                    section[field] = Validate.source(value=section[field], field_name=field)
+
                 if field in ['TAGS_POSITION_MOVIE']:
                     section[field] = Validate.validate_tags_position(position_list=section[field])
 
@@ -776,6 +798,7 @@ class Load:
                 "PERSONAL_RELEASE": "False",
                 "AUTO_MODERATION": "True",
                 "RENAME_FILES": "False",
+                "DEFAULT_SOURCE": "",
                 "CHECK_CORRUPTED": "True",
                 "CHECK_CORRUPTED_START": 10,
                 "CHECK_CORRUPTED_END": 90,

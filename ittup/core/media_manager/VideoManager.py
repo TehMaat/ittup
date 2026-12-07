@@ -188,6 +188,7 @@ class VideoManager:
                                  season=content.guess_season,
                                  episode=content.guess_episode,
                                  releaser_sign=config_settings.user_preferences.RELEASER_SIGN,
+                                 default_source=config_settings.user_preferences.DEFAULT_SOURCE,
                                  tags_position=tags_position,
                                  tags_list=self.tags_list,
                                  sign_list=self.sign_list,

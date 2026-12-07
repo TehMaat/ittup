@@ -188,3 +188,32 @@ def test_auto_moderation(tmp_path, value, expected):
     assert json.loads(path.read_text(encoding="utf-8"))["user_preferences"]["AUTO_MODERATION"] == \
         (value or "True")
     assert Config(**data).user_preferences.AUTO_MODERATION is expected
+
+
+@pytest.mark.parametrize("value, expected", [(None, None), ("", None), ("WEB-DL", "WEB-DL"), (" web-dl ", "web-dl"),
+                                             ("WEBRip", "WEBRip"), ("bluray", "bluray")])
+def test_default_source(tmp_path, value, expected):
+    config = Load.default_config()
+    assert config["user_preferences"]["DEFAULT_SOURCE"] == ""
+    if value is None:
+        # A config file of an older version
+        del config["user_preferences"]["DEFAULT_SOURCE"]
+    else:
+        config["user_preferences"]["DEFAULT_SOURCE"] = value
+    path = write(tmp_path / "ittup.json", config)
+
+    data = JsonConfig(path).process()
+
+    assert json.loads(path.read_text(encoding="utf-8"))["user_preferences"]["DEFAULT_SOURCE"] == (value or "")
+    assert Config(**data).user_preferences.DEFAULT_SOURCE == expected
+
+
+@pytest.mark.parametrize("value", ["WEB-DLL", "REMUX", "1080p", "H.264"])
+def test_a_default_source_not_in_the_tags_list_stops(tmp_path, capsys, value):
+    config = Load.default_config()
+    config["user_preferences"]["DEFAULT_SOURCE"] = value
+    path = write(tmp_path / "ittup.json", config)
+
+    with pytest.raises(SystemExit):
+        Config(**JsonConfig(path).process())
+    assert "Please Fix 'DEFAULT_SOURCE'" in capsys.readouterr().out

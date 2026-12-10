@@ -130,6 +130,7 @@ TAG_NORMALIZE = {
     "WEB": "WEB-DL",
     "WEBDL": "WEB-DL",
     "WEBMUX": "WEBMux",
+    "DLMUX": "DLMux",
     "BDRIP": "BDRip",
     "WEBRIP": "WEBRip",
     "UHDRIP": "UHDRip",

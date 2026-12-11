@@ -91,6 +91,20 @@ def test_bluray_alone_without_signature():
     assert vcodec("Movie.2020.1080p.BluRay.DTS-GRP.mkv", "AVC") == "H.264"
 
 
+@pytest.mark.parametrize("filename, video_format, expected", [
+    # The signature was removed: x264/x265 in the name still say encode
+    ("Tre.Ciotole.2025.1080p.BluRay.x264-FHC.mkv", "AVC", "x264"),
+    ("Movie.2020.2160p.BluRay.x265-GRP.mkv", "HEVC", "x265"),
+    ("Movie.2020.1080p.ITA.x.264-GRP.mkv", "AVC", "x264"),
+    # H.264 or AVC in the name, or x264 and H.264 together, don't
+    ("Movie.2020.1080p.BluRay.H.264-GRP.mkv", "AVC", "H.264"),
+    ("Movie.2020.1080p.BluRay.AVC-GRP.mkv", "AVC", "H.264"),
+    ("Movie.2020.1080p.BluRay.x264.H.264-GRP.mkv", "AVC", "H.264"),
+])
+def test_bluray_alone_without_signature_and_the_codec_in_the_name(filename, video_format, expected):
+    assert vcodec(filename, video_format) == expected
+
+
 def test_no_release_type_no_signature():
     assert vcodec("Movie.2020.1080p.ITA.ENG-GRP.mkv", "AVC") == "H.264"
 

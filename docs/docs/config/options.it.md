@@ -135,7 +135,7 @@ Renamed 'film.2021.1080p.ddp5.1.h.264-grp.mkv' -> 'film.2021.1080p.WEB-DL.ddp5.1
 
 Prima dell'upload `ffprobe` legge ogni file video (il file, o ogni video di una cartella) e decodifica alcuni frame all'inizio, a metà e alla fine dell'intervallo che va da `CHECK_CORRUPTED_START` a `CHECK_CORRUPTED_END` per cento della durata (10% e 90% di default). Un file illeggibile, con dati danneggiati o troncato (per esempio un download non finito) non viene caricato: il bot mostra l'errore e passa al successivo. Serve meno di un secondo per file. Impostalo a `False` per saltare il controllo.
 
-Un frame senza timestamp dopo il seek (per esempio VC-1 in MKV) viene collocato con il timestamp dei suoi pacchetti.
+Conta solo il video: gli errori dei decoder dei sottotitoli (per esempio `Invalid palette id 0` di una traccia PGS di un Blu-ray) non rendono il file corrotto, e un frame senza timestamp dopo il seek (per esempio VC-1 in MKV) viene collocato con il timestamp dei suoi pacchetti.
 
 Il controllo richiede ffprobe 5.1 o successivo: ffprobe 4.4 (es. Ubuntu 22.04) decodifica solo i primi frame, quindi ogni file risulterebbe troncato. Con un ffprobe più vecchio il bot si ferma con `[FFMPEG-ffprobe too old]`.
 

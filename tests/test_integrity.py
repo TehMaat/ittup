@@ -8,6 +8,7 @@ from ittup.common.integrity import MediaIntegrity, UnsupportedFFprobe
 DURATION = 1000.0
 RPU_ERROR = "[hevc @ 0x55d0c0a1b2c0] RPU validation failed: 0 <= el_bit_depth_minus8 = 32 <= 8"
 HEVC_ERROR = "[hevc @ 0x55d0c0a1b2c0] Invalid NAL unit size (1234 > 567)."
+PGS_ERROR = "[pgssub @ 0x5556de621c40] Invalid palette id 0"
 
 
 def packets_and_frames(*times: float) -> str:
@@ -94,6 +95,30 @@ def test_packets_without_frames(monkeypatch):
 def test_frame_times_skips_other_sections():
     stdout = "packet,1.0,0.958\nframe,N/A\nside_data,\nframe,2.5\n\n"
     assert MediaIntegrity.frame_times(stdout) == (2, [1.0, 0.958, 2.5])
+
+
+def test_subtitle_decoder_errors_are_ignored(monkeypatch):
+    # #192: a PGS display set without its palette, the video decodes fine
+    fake_ffprobe(monkeypatch, frames_stderr=PGS_ERROR)
+    assert MediaIntegrity.check_file("video.mkv") == (None, None)
+
+
+@pytest.mark.parametrize("line", ["[dvdsub @ 0x55d0c0a1b2c0] Invalid palette", "[dvbsub @ 0x7f12ab] Invalid clut id"])
+def test_other_subtitle_decoders_are_ignored(monkeypatch, line):
+    fake_ffprobe(monkeypatch, frames_stderr=f"{PGS_ERROR}\n{line}")
+    assert MediaIntegrity.check_file("video.mkv") == (None, None)
+
+
+@pytest.mark.parametrize("error", [HEVC_ERROR, "[matroska,webm @ 0x55d0c0a1b2c0] File ended prematurely"])
+def test_video_errors_fail_with_subtitle_errors(monkeypatch, error):
+    fake_ffprobe(monkeypatch, frames_stderr=f"{PGS_ERROR}\n{error}")
+    assert MediaIntegrity.check_file("video.mkv") == (error.split("] ")[1], None)
+
+
+def test_subtitle_and_dolby_vision_errors_ignored(monkeypatch):
+    fake_ffprobe(monkeypatch, frames_stderr=f"{PGS_ERROR}\n{RPU_ERROR}")
+    assert MediaIntegrity.check_file("video.mkv", ignore_dolby_vision=True) == (
+        None, "RPU validation failed: 0 <= el_bit_depth_minus8 = 32 <= 8")
 
 
 @pytest.mark.parametrize("ignore", [False, True])

@@ -22,6 +22,11 @@ TRUNCATED_MARGIN_SECONDS = 10
 
 # ffmpeg logs a malformed Dolby Vision RPU as an error, drops that frame's metadata and still decodes the frame
 DOLBY_VISION_ERROR = re.compile(r"\bRPU\b|DOVI|Dolby Vision", re.IGNORECASE)
+# Opening the file, ffprobe decodes the first packets of every stream, the subtitles too (#192): their decoders'
+# errors (e.g. '[pgssub @ 0x...] Invalid palette id 0') say nothing about the video
+SUBTITLE_DECODER_ERROR = re.compile(
+    r"^\[(pgssub|dvdsub|dvbsub|xsub|cc_dec|libzvbi_teletextdec|libaribb24|libaribcaption|arib_caption|ass|ssa|srt"
+    r"|subrip|webvtt|mov_text|text|microdvd|mpl2|jacosub|pjs|realtext|sami|stl|subviewer1?|vplayer) @ 0x[0-9a-f]+\]")
 # 'ffprobe version 4.4.2-0ubuntu0.22.04.1', 'ffprobe version n6.1.1'; the git builds ('N-112345-g...') have no number
 FFPROBE_VERSION = re.compile(r"^ffprobe version n?(\d+)\.(\d+)")
 
@@ -91,6 +96,13 @@ class MediaIntegrity:
         return "\n".join(line for line in lines if line not in dolby_vision).strip(), dolby_vision
 
     @staticmethod
+    def without_subtitle_errors(stderr: str) -> str:
+        """
+        The ffprobe errors without the ones of the subtitle decoders
+        """
+        return "\n".join(line for line in stderr.splitlines() if not SUBTITLE_DECODER_ERROR.match(line)).strip()
+
+    @staticmethod
     def frame_times(stdout: str) -> tuple[int, list[float]]:
         """
         The decoded frames and the timestamps of the packets and frames read, from the csv of ffprobe
@@ -134,6 +146,7 @@ class MediaIntegrity:
         returncode, stdout, stderr = MediaIntegrity.ffprobe(
             ["-select_streams", "v:0", "-read_intervals", intervals,
              "-show_entries", "packet=pts_time,dts_time:frame=best_effort_timestamp_time", "-of", "csv", path])
+        stderr = MediaIntegrity.without_subtitle_errors(stderr)
         ignored = None
         if ignore_dolby_vision and returncode == 0:
             stderr, dolby_vision = MediaIntegrity.split_dolby_vision(stderr)

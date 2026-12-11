@@ -220,7 +220,8 @@ def test_an_av1_handbrake_encode_with_eac3_is_a_webrip():
                            "writing_application": "HandBrake 20261111210657-e2dd8d8-master 2026120401"},
                   video={"format": "AV1", "format_profile": "Main@L4.0", "frame_rate": "25.000"},
                   audio=[EAC3, dict(EAC3)])
-    assert tags.process()[0] == "Movie 2020 WEBRip AV1"
+    # The release group of the name ends the title (#112)
+    assert tags.process()[0] == "Movie 2020 WEBRip AV1-Lullozzo"
     assert tags.mediainfo_tags == {"source": ["WEBRip"]}
     assert tags.assumed_webrip is True and tags.assumed_encode is False and tags.assumed_web_dl is False
     assert tags.encode_hint == "HandBrake"

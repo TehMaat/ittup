@@ -49,6 +49,8 @@ Si combinano con `-u`, `-f` e `-scan`:
 | `-int` | Carica come **release internal** (`--internal`) |
 | `-mod` | Chiede al tracker di **moderare** l'upload (`--moderation`): il torrent aspetta l'approvazione dello staff |
 | `-fres <risoluzione>` | Usa questa **risoluzione** invece di quella letta da MediaInfo (`--force-resolution`): titolo, risoluzione sul tracker e controllo dei duplicati la seguono. Deve essere una risoluzione del tracker (`4320p`, `2160p`, `1080p`, `1080i`, `720p`, `576p`, `576i`, `480p`, `480i`, `altro`) |
+| `-rename` | **Rinomina i file originali** come il titolo del tracker in questa run (`--rename`), anche con [`RENAME_FILES`](../config/options.md#rinomina-i-file-come-il-titolo) a `False`. Un nome già completo resta com'è |
+| `-norename` | **Non rinomina** i file in questa run (`--norename`), anche con `RENAME_FILES` a `True` |
 | `-force <categoria>` | Forza la categoria: `movie`, `tv`, `game`, `edicola` (senza argomento: `movie`) |
 | `-notitle "<titolo>"` | Usa questo titolo per la ricerca su TMDB invece di quello ricavato dal nome del file |
 | `-reseed` | Modalità reseed ([Reseed](reseed.md)) |

@@ -55,6 +55,15 @@ class VideoManager:
             return f"-{tag}"
         return config_settings.user_preferences.RELEASER_SIGN or ""
 
+    def rename_on(self) -> bool:
+        """
+        True if the files are renamed as the title: -rename or -norename for this run, otherwise RENAME_FILES
+        """
+        flag = getattr(self.cli, "rename", None)
+        if flag is not None:
+            return flag
+        return bool(config_settings.user_preferences.RENAME_FILES)
+
     @staticmethod
     def rename_files(content: Media) -> None:
         """
@@ -88,7 +97,7 @@ class VideoManager:
         :return: the screenshots, None if they are extracted later by Video
         """
         # A cached description doesn't need the screenshots, and a renamed file can't be read by ffmpeg
-        if config_settings.user_preferences.CACHE_SCR or config_settings.user_preferences.RENAME_FILES:
+        if config_settings.user_preferences.CACHE_SCR or self.rename_on():
             return None
         video_frames = VideoFrame(content.file_name, num_screenshots=Video.screenshots_number())
         return self.screenshots_executor.submit(video_frames.create)
@@ -280,7 +289,7 @@ class VideoManager:
             screenshots = self.extract_screenshots(content)
 
             # Rename the original files as the title shown on the tracker before creating the torrent
-            if config_settings.user_preferences.RENAME_FILES:
+            if self.rename_on():
                 self.rename_files(content=content)
             torrent_filepath = os.path.join(archive, f"{content.torrent_name}.torrent")
 

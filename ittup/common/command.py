@@ -89,6 +89,14 @@ class CommandLine:
                                   help="Resolution of the upload instead of the one read from MediaInfo, for every"
                                        " file of the run (es. 720p, 480p, altro)")
 
+        # Rename the original files as the title for this run, instead of RENAME_FILES
+        rename_group = upload_group.add_mutually_exclusive_group()
+        rename_group.add_argument("-rename", "--rename", dest="rename", action="store_const", const=True,
+                                  help="Rename the files as the tracker title in this run, even with RENAME_FILES"
+                                       " False")
+        rename_group.add_argument("-norename", "--norename", dest="rename", action="store_const", const=False,
+                                  help="Don't rename the files in this run, even with RENAME_FILES True")
+
         # Freeleech of the uploaded torrents
         freeleech_group = upload_group.add_mutually_exclusive_group()
         for percent in (25, 50, 75, 100):

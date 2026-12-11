@@ -35,6 +35,8 @@ I flag di upload si combinano tra loro (es. `-dup -u "<file>"`); i flag di ricer
 | `-int`, `--internal` | — | Carica come release internal |
 | `-mod`, `--moderation` | — | Chiede al tracker di [moderare](../usage/upload.md#moderazione) l'upload |
 | `-fres`, `--force-resolution` | risoluzione | Usa questa risoluzione (`720p`, `480p`, `altro`…) invece di quella letta da MediaInfo, per tutti i file della run |
+| `-rename`, `--rename` | — | [Rinomina i file](../config/options.md#rinomina-i-file-come-il-titolo) come il titolo del tracker in questa run, anche con `RENAME_FILES` a `False` |
+| `-norename`, `--norename` | — | Non rinomina i file in questa run, anche con `RENAME_FILES` a `True` |
 | `-ftp` | — | [Browser FTP interattivo](../usage/ftp.md): scarica dal server remoto e carica |
 
 !!! note "Flag di Unit3Dup rimossi"

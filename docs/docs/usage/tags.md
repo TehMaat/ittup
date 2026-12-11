@@ -72,6 +72,10 @@ When MediaInfo doesn't tell the source either, an H.264/H.265 video follows how 
 - `x264`, `x265`, `AVC` or `HEVC`, or the x264/x265 signature in the video track (whatever the name says): an encode, `BluRay x264` / `BluRay x265` and the Encode type
 - no codec in the name and no signature: the title stays without source (`H.264` / `H.265`)
 
+An AV1 or VP9 video, or a video encoded with HandBrake, SVT-AV1, libaom, rav1e or libvpx (`Writing application` of the file or `Writing library` of the video track), is always an encode: HandBrake re-encodes the video, and these codecs are the ones of the encodes made at home. With the H.264 of HandBrake, `H264` in the name doesn't make it a WEB-DL.
+
+An encode with an E-AC-3 audio track (Dolby Digital Plus, also Atmos) is a `WEBRip` and gets the WEBRip type: E-AC-3 is the audio of the streaming services, almost never the main audio of a Blu-ray (`A casa tutti bene (2018) 1080p AV1 EAC3 ITA` encoded with HandBrake → `WEBRip AV1`). Without E-AC-3 the encode stays `BluRay` with the Encode type (`BluRay x264`, `BluRay AV1`).
+
 The log shows where the source comes from (`Source not in the file name: '...' from MediaInfo`, or `Source not in the file name nor in MediaInfo: '...'` with the reason).
 
 ## Audio codec

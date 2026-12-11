@@ -30,7 +30,6 @@ def search(filename: str, tags_list: dict | None = None) -> SearchTags:
     # The other categories too
     ("Movie.2020.1080p.BluRay.Remux.AVC-GRP.mkv", "Movie 2020 BluRay REMUX-GRP"),
     ("Movie.2020.1080p.Bdremux.AVC-GRP.mkv", "Movie 2020 BDREMUX-GRP"),
-    ("Movie.2020.1080p.Dlmux.H264-GRP.mkv", "Movie 2020 DLMUX REMUX-GRP"),
     ("Movie.2020.1080p.Nf.webrip.x264-GRP.mkv", "Movie 2020 NF WEBRip-GRP"),
     ("Movie.2020.1080p.Dvd9-GRP.mkv", "Movie 2020 DVD9-GRP"),
     # One WEB-DL: 'Web-DL' and 'WEB' are the same source
@@ -38,6 +37,9 @@ def search(filename: str, tags_list: dict | None = None) -> SearchTags:
     # The tags of TAG_NORMALIZE keep their spelling
     ("Movie.2020.1080p.bluray.x264-GRP.mkv", "Movie 2020 BluRay-GRP"),
     ("Movie.2020.1080p.Webmux.H264-GRP.mkv", "Movie 2020 WEBMux-GRP"),
+    ("Movie.2020.1080p.Dlmux.H264-GRP.mkv", "Movie 2020 DLMux REMUX-GRP"),
+    ("Movie.2020.1080p.DLMUX.H264-GRP.mkv", "Movie 2020 DLMux REMUX-GRP"),
+    ("Movie.2020.1080p.DLMux.H264-GRP.mkv", "Movie 2020 DLMux REMUX-GRP"),
 ])
 def test_the_title_writes_the_tags_as_the_tags_list(filename, expected):
     assert search(filename).process()[0] == expected

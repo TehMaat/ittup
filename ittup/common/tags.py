@@ -110,6 +110,12 @@ WEB_TAGS = {"WEB-DL", "WEB", "WEBDL", "WEB-DLMUX", "WEBDLMUX", "WEB-MUX", "WEBMU
 WEB_DL_TAGS = WEB_TAGS - {"HDTV"}
 ENCODE_TAGS = {"ENCODE", "WEBRIP", "BDRIP", "BRRIP", "DVDRIP", "UHDRIP", "FHDRIP", "WEB-DLRIP", "WEBDLRIP"}
 
+# Video formats of the encodes made at home: a file without source in these codecs is an encode
+ENCODE_FORMATS = {"AV1", "VP9"}
+# Encoders other than x264/x265 in 'Writing application' (General) or 'Writing library' (video): the video was
+# encoded again (HandBrake always encodes the video, it can't copy it)
+HOME_ENCODER = re.compile(r"handbrake|svt[-_ ]?av1|libaom|aomenc|rav1e|libvpx", re.IGNORECASE)
+
 # How each release type writes the 264/265 codec
 video_codec_labels = {
     "untouched": {"264": "AVC", "265": "HEVC"},
@@ -159,6 +165,10 @@ class SearchTags(object):
         self.assumed_encode = False
         # No source in the name nor in MediaInfo, no encoder signature and H264/H.265 in the name: a WEB-DL
         self.assumed_web_dl = False
+        # No source in the name nor in MediaInfo: an encode with the E-AC-3 audio of a streaming service
+        self.assumed_webrip = False
+        # Why a file with no source is taken as an encode (es. 'AV1', 'HandBrake')
+        self.encode_hint = "x264/x265 signature or codec in the name"
         self.original_language: str = DEFAULT_ORIGINAL_LANGUAGE
         # Why the file may not be what its name says (es. a fake REMUX): the upload asks for moderation
         self.review_reasons: list[str] = []
@@ -300,9 +310,12 @@ class SearchTags(object):
                 self.mediainfo_tags = found
                 self.tags_dict.update({category: list(tags) for category, tags in found.items()})
                 source = ' '.join(sum(found.values(), []))
-                if self.assumed_encode:
+                if self.assumed_webrip:
                     custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
-                                           f" (x264/x265 signature or codec in the name)")
+                                           f" ({self.encode_hint}) with E-AC-3 audio")
+                elif self.assumed_encode:
+                    custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
+                                           f" ({self.encode_hint})")
                 elif self.assumed_web_dl:
                     custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' from the"
                                            f" H.264/H.265 codec in the name (no x264/x265 signature)")
@@ -532,15 +545,44 @@ class SearchTags(object):
             return {'source': ['BluRay']} if encoded else {'source': ['BluRay'], 'remux': ['REMUX']}
         if 'dvd' in medium:
             return {'source': ['DVDRip']} if encoded else {}
-        if self.no_source_web_dl(video):
+        home_encoder = self.home_encoder(general, video)
+        if not home_encoder and self.no_source_web_dl(video):
             # The releaser writes H.264/H.265 for the stream of the service and x264/x265 for their own encode
             self.assumed_web_dl = True
             return {'source': ['WEB-DL']}
-        if self.no_source_encode(video):
+        if home_encoder or self.no_source_encode(video):
+            if home_encoder:
+                self.encode_hint = home_encoder
+            if self.web_audio():
+                # E-AC-3 is the audio of the streaming services, not of the Blu-ray: the encode of a WEB-DL
+                self.assumed_webrip = True
+                return {'source': ['WEBRip']}
             # The tracker type Encode is the encode of a Blu-ray (WEBRip, BDRip and DVDRip have their own type)
             self.assumed_encode = True
             return {'source': ['BluRay']}
         return {}
+
+    @staticmethod
+    def home_encoder(general: dict, video: dict) -> str | None:
+        """
+        Why a video with no source is an encode made at home, beyond the x264/x265 signature: an AV1/VP9 video
+        ('AV1') or the name of an encoder in 'Writing application' (General) or 'Writing library' (video)
+        ('HandBrake'). None when neither tells it
+        """
+        for text in (general.get('writing_application'), video.get('writing_library')):
+            match = HOME_ENCODER.search(str(text or ''))
+            if match:
+                return match.group(0)
+        video_format = str(video.get('format') or '')
+        return video_format if video_format in ENCODE_FORMATS else None
+
+    def web_audio(self) -> bool:
+        """
+        An E-AC-3 audio track (also E-AC-3 JOC, Atmos): the audio of the streaming services, almost never the main
+        audio of a Blu-ray (AC-3, DTS, TrueHD, PCM)
+        """
+        audio_tracks = getattr(self.mediafile, 'audio_track', None) or []
+        return any(str(audio.get('format') or '').upper().startswith('E-AC-3') for audio in audio_tracks)
 
     def no_source_encode(self, video: dict) -> bool:
         """

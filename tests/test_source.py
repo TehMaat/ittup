@@ -10,9 +10,10 @@ from ittup.common.trackers.trackers import TRACKData
 POSITION = ["title", "year", "resolution", "source", "remux", "vcodec"]
 
 
-def search(filename: str, general: dict | None = None, video: dict | None = None) -> SearchTags:
+def search(filename: str, general: dict | None = None, video: dict | None = None,
+           audio: list[dict] | None = None) -> SearchTags:
     mediafile = SimpleNamespace(general_track=general or {}, video_track=[{"format": "AVC", **(video or {})}],
-                                audio_track=[], subtitle_track=[])
+                                audio_track=audio or [], subtitle_track=[])
     media = SimpleNamespace(mediafile=mediafile, torrent_pack=False, resolution="1080p", pack=None)
     return SearchTags(filename=filename, title="Movie", year=2020, season=None, episode=None, media=media,
                       tags_position=POSITION, tags_list=TAGS_LIST, sign_list={}, ban_list={"dummy": "banned"},
@@ -148,3 +149,92 @@ def test_the_mediainfo_source_decides_the_tracker_type():
     assert itt.filter_type("BluRay REMUX", "Movie 2020 1080p HEVC", "/movies/Movie 2020 1080p HEVC.mkv") == 2
     assert itt.filter_type("WEB-DL", "Movie 2020", "/movies/Movie 2020.mkv") == 4
     assert itt.filter_type(None, "Movie 2020", "/movies/Movie 2020.mkv") == 15
+
+
+EAC3 = {"format": "E-AC-3", "channel_s": 6, "language": "it", "title": "Italiano"}
+AC3 = {"format": "AC-3", "channel_s": 6, "language": "it"}
+
+
+def test_an_av1_handbrake_encode_with_eac3_is_a_webrip():
+    # Issue #189: AV1 encoded with HandBrake, E-AC-3 640 kb/s, no source in the name nor in MediaInfo
+    name = "A casa tutti bene (2018) 1080p AV1 EAC3 ITA SUB ITA - Lullozzo"
+    tags = search(f"{name}.mkv",
+                  general={"movie_name": "A casa tutti bene", "writing_library": "Lavf63.1.102",
+                           "writing_application": "HandBrake 20261111210657-e2dd8d8-master 2026120401"},
+                  video={"format": "AV1", "format_profile": "Main@L4.0", "frame_rate": "25.000"},
+                  audio=[EAC3, dict(EAC3)])
+    assert tags.process()[0] == "Movie 2020 WEBRip AV1"
+    assert tags.mediainfo_tags == {"source": ["WEBRip"]}
+    assert tags.assumed_webrip is True and tags.assumed_encode is False and tags.assumed_web_dl is False
+    assert tags.encode_hint == "HandBrake"
+    assert tags.release_type == "encode"
+    itt = TRACKData.load_from_module(tracker_name="ITT")
+    # The type comes from the same decision as the title: WEBRip, not the Encode of AV1 in the name
+    assert itt.filter_type("WEBRip", name, f"/movies/{name}.mkv") == 5
+
+
+@pytest.mark.parametrize("general, video, hint", [
+    # The codec of the encodes made at home
+    ({}, {"format": "AV1"}, "AV1"),
+    ({}, {"format": "VP9"}, "VP9"),
+    # The encoder in the video track
+    ({}, {"format": "AV1", "writing_library": "Lavc61.19.100 libsvtav1"}, "svtav1"),
+    ({}, {"format": "AV1", "writing_library": "SVT-AV1 v2.3.0"}, "SVT-AV1"),
+    ({}, {"format": "VP9", "writing_library": "Lavc61 libvpx-vp9"}, "libvpx"),
+])
+def test_an_av1_vp9_encode_with_eac3_is_a_webrip(general, video, hint):
+    tags = search("Movie 2020 1080p ITA.mkv", general=general, video=video, audio=[AC3, EAC3])
+    assert tags.process()[0] == f"Movie 2020 WEBRip {video['format']}"
+    assert tags.mediainfo_tags == {"source": ["WEBRip"]}
+    assert tags.encode_hint == hint
+
+
+@pytest.mark.parametrize("audio", [[], [AC3], [{"format": "DTS"}, {"format": "AAC"}]])
+def test_an_av1_encode_without_eac3_is_a_bluray_encode(audio):
+    tags = search("Movie 2020 1080p AV1 ITA.mkv", general={"writing_application": "HandBrake 1.9.0"},
+                  video={"format": "AV1"}, audio=audio)
+    assert tags.process()[0] == "Movie 2020 BluRay AV1"
+    assert tags.mediainfo_tags == {"source": ["BluRay"]}
+    assert tags.assumed_encode is True and tags.assumed_webrip is False
+    itt = TRACKData.load_from_module(tracker_name="ITT")
+    assert itt.filter_type("BluRay", "Movie 2020 1080p AV1 ITA", "/movies/Movie 2020 1080p AV1 ITA.mkv") == 3
+
+
+def test_an_h264_handbrake_encode_without_x264_signature_is_an_encode():
+    # HandBrake always encodes the video: with a hardware encoder (no x264 signature) H264 in the name is not
+    # the spelling of a WEB-DL
+    tags = search("Movie 2020 1080p H264 ITA.mkv", general={"writing_application": "HandBrake 1.9.0"}, audio=[AC3])
+    assert tags.process()[0] == "Movie 2020 BluRay x264"
+    assert tags.mediainfo_tags == {"source": ["BluRay"]}
+    assert tags.assumed_web_dl is False and tags.encode_hint == "HandBrake"
+    tags = search("Movie 2020 1080p H264 ITA.mkv", general={"writing_application": "HandBrake 1.9.0"},
+                  audio=[{"format": "E-AC-3", "format_additionalfeatures": "JOC"}])
+    assert tags.process()[0] == "Movie 2020 WEBRip x264"
+    assert tags.mediainfo_tags == {"source": ["WEBRip"]}
+
+
+def test_an_x264_encode_with_eac3_is_a_webrip():
+    # The x264 signature tells an encode, E-AC-3 a streaming service
+    tags = search("Movie 2020 1080p ITA.mkv", video={"writing_library": "x264 core 164"}, audio=[EAC3])
+    assert tags.process()[0] == "Movie 2020 WEBRip x264"
+    assert tags.mediainfo_tags == {"source": ["WEBRip"]}
+
+
+@pytest.mark.parametrize("filename, general, video", [
+    # H264 in the name without any encoder: a WEB-DL, also with E-AC-3 (issue #185)
+    ("Movie 2020 1080p H264 ITA.mkv", {"writing_library": "Lavf61.7.100"}, {}),
+    # The source in the name wins
+    ("Movie 2020 1080p WEB-DL AV1 ITA.mkv", {"writing_application": "HandBrake 1.9.0"}, {"format": "AV1"}),
+])
+def test_eac3_without_an_encode_changes_nothing(filename, general, video):
+    tags = search(filename, general=general, video=video, audio=[EAC3])
+    title = tags.process()[0]
+    assert "WEBRip" not in title and tags.assumed_webrip is False
+
+
+def test_the_source_of_mediainfo_wins_over_the_encoder():
+    tags = search("Movie 2020.mkv", general={"title": "Movie.2020.1080p.WEB-DL.AV1-GRP",
+                                             "writing_application": "HandBrake 1.9.0"},
+                  video={"format": "AV1"}, audio=[EAC3])
+    assert tags.process()[0] == "Movie 2020 WEB-DL AV1"
+    assert tags.mediainfo_tags == {"source": ["WEB-DL"]}

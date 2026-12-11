@@ -49,6 +49,8 @@ They combine with `-u`, `-f` and `-scan`:
 | `-int` | Uploads as an **internal release** (`--internal`) |
 | `-mod` | Asks the tracker to **moderate** the upload (`--moderation`): the torrent waits for the staff's approval |
 | `-fres <resolution>` | Uses this **resolution** instead of the one read from MediaInfo (`--force-resolution`): the title, the tracker resolution and the duplicate check follow it. It must be a resolution of the tracker (`4320p`, `2160p`, `1080p`, `1080i`, `720p`, `576p`, `576i`, `480p`, `480i`, `altro`) |
+| `-rename` | **Renames the original files** as the tracker title in this run (`--rename`), even with [`RENAME_FILES`](../config/options.md#rename-the-files-as-the-title) set to `False`. A name that is already complete is kept |
+| `-norename` | **Doesn't rename** the files in this run (`--norename`), even with `RENAME_FILES` set to `True` |
 | `-force <category>` | Forces the category: `movie`, `tv`, `game`, `edicola` (without argument: `movie`) |
 | `-notitle "<title>"` | Uses this title for the TMDB search instead of the one derived from the file name |
 | `-reseed` | Reseed mode ([Reseed](reseed.md)) |

@@ -7,7 +7,6 @@ import pytest
 from ittup.common import tags
 from ittup.common.command import CommandLine
 from ittup.common.tags import SearchTags
-from ittup.common.trackers.tags_list import TAGS_LIST
 from ittup.common.trackers.trackers import TRACKData
 from ittup.core import upload
 from ittup.core.media import Media
@@ -84,8 +83,7 @@ def title(resolution: str) -> tuple[str, dict]:
                                 subtitle_track=[])
     media = SimpleNamespace(mediafile=mediafile, torrent_pack=False, resolution=resolution, pack=None)
     search = SearchTags(filename="Movie.2020.WEB-DL.mkv", title="Movie", year="2020", season=None, episode=None,
-                        media=media, tags_position=list(TAGS_POSITION), tags_list=TAGS_LIST, sign_list={},
-                        ban_list={"dummy": "banned"}, releaser_sign="")
+                        media=media, tags_position=list(TAGS_POSITION), releaser_sign="")
     return search.process()
 
 
@@ -112,8 +110,7 @@ def test_a_forced_resolution_is_not_read_from_mediainfo():
 
 
 def manager(contents: list, force_resolution: str | None) -> VideoManager:
-    return VideoManager(contents=contents, cli=SimpleNamespace(force_resolution=force_resolution),
-                        tags_list={}, sign_list={}, ban_list={})
+    return VideoManager(contents=contents, cli=SimpleNamespace(force_resolution=force_resolution))
 
 
 def test_force_resolution_replaces_the_mediainfo_one(monkeypatch):
@@ -140,6 +137,5 @@ def test_force_resolution_on_a_folder_warns_once(monkeypatch):
 
 def test_without_force_resolution_nothing_changes():
     content = SimpleNamespace(resolution="1080p")
-    VideoManager(contents=[content], cli=SimpleNamespace(), tags_list={}, sign_list={},
-                 ban_list={}).force_resolution(content)
+    VideoManager(contents=[content], cli=SimpleNamespace()).force_resolution(content)
     assert content.resolution == "1080p"

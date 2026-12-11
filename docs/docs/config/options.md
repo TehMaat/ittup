@@ -104,7 +104,7 @@ With `True` the bot **renames the original files on disk** as the title shown on
 
 To decide upload by upload, leave `False` and add **`-rename`** when a file needs it (e.g. a file named only `Movie (2021)`); with `True`, **`-norename`** skips the rename in one run (e.g. a file already seeded elsewhere). The flag wins over the setting, for every file of the run.
 
-For a folder, the folder takes the title; the video file of a movie folder takes it too, and in a season pack each episode takes the title with its own `SxxExx`. A folder with more movies keeps the file names. Characters that are not valid in a file name (`:` `?` `*`…) are removed.
+For a folder, the folder takes the title; the video file of a movie folder takes it too, and in a season pack each episode takes the title with its own `SxxExx`. An episode keeps its episode title after the `SxxExx`: `Show S02E07 The Beginning 1080p HEVC.mkv` becomes `Show.S02E07.The.Beginning.1080p.WEB-DL…H.265.mkv`. A folder with more movies keeps the file names. Characters that are not valid in a file name (`:` `?` `*`…) are removed.
 
 Before renaming, the bot **checks the current name** against what it should say (from the title and MediaInfo):
 

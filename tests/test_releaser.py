@@ -124,3 +124,34 @@ def test_a_sign_appearing_earlier_is_still_found_at_the_end():
 
 def test_a_sign_made_only_of_separators_matches_nothing():
     assert SearchTags.sign_at_the_end("Movie.2020.1080p-GRP", {"-": "releaser", " ": "releaser"}) == ""
+
+
+@pytest.mark.parametrize("name", [
+    # Issue #199: HDR tags at the end of the name, glued together, are not a release group
+    "Nocturne S01E08 Nell’incoscienza e solitudine 2160p DVHDR10.mkv",
+    "Movie 2021 2160p DV.mkv",
+    "Movie 2021 2160p DoVi.mkv",
+    "Movie 2021 2160p HDR.mkv",
+    "Movie 2021 2160p HDR10.mkv",
+    "Movie 2021 2160p HDR10+.mkv",
+    "Movie 2021 2160p HDR10Plus.mkv",
+    "Movie 2021 2160p HLG.mkv",
+    "Movie.2021.2160p.DV.HDR10.mkv",
+    "Movie.2021.2160p.DV-HDR10+.mkv",
+    "Movie 2021 2160p DVHDR.mkv",
+    "Movie 2021 2160p DoViHDR10.mkv",
+    "Movie 2021 2160p DVHDR10Plus.mkv",
+    "Movie 2021 2160p H265 DV_HDR10P.mkv",
+])
+def test_hdr_tags_are_not_a_release_group(name):
+    assert SearchTags.detect_releaser(name) == ""
+
+
+@pytest.mark.parametrize("name, releaser", [
+    # A group with DV or HDR inside a longer word is still a group
+    ("Movie.2021.1080p.WEB-DL.x264-DVRG.mkv", "-DVRG"),
+    ("Movie.2021.1080p.WEB-DL.x264-HDRGroup.mkv", "-HDRGroup"),
+    ("Movie.2021.2160p.WEB-DL.DV.HDR10.H.265-NAHOM.mkv", "-NAHOM"),
+])
+def test_groups_with_hdr_letters_are_still_read(name, releaser):
+    assert SearchTags.detect_releaser(name) == releaser

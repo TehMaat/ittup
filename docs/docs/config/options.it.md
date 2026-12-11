@@ -104,7 +104,7 @@ Con `True` il bot **rinomina su disco i file originali** come il titolo mostrato
 
 Per decidere upload per upload, lascia `False` e aggiungi **`-rename`** quando un file ne ha bisogno (es. un file che si chiama solo `Film (2021)`); con `True`, **`-norename`** salta la rinomina in una run (es. un file già in seed altrove). Il flag vale più dell'impostazione, per tutti i file della run.
 
-Per una cartella, la cartella prende il titolo; lo prende anche il file video di una cartella con un film, e in un pack di stagione ogni episodio prende il titolo con il suo `SxxExx`. Una cartella con più film mantiene i nomi dei file. I caratteri non validi nel nome di un file (`:` `?` `*`…) vengono tolti.
+Per una cartella, la cartella prende il titolo; lo prende anche il file video di una cartella con un film, e in un pack di stagione ogni episodio prende il titolo con il suo `SxxExx`. Un episodio mantiene il suo titolo dopo `SxxExx`: `Serie S02E07 Che il gioco abbia inizio 1080p HEVC.mkv` diventa `Serie.S02E07.Che.il.gioco.abbia.inizio.1080p.WEB-DL…H.265.mkv`. Una cartella con più film mantiene i nomi dei file. I caratteri non validi nel nome di un file (`:` `?` `*`…) vengono tolti.
 
 Prima di rinominare, il bot **controlla il nome attuale** con quello che dovrebbe dire (dal titolo e dal MediaInfo):
 

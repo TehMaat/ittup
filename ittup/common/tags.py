@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
 import math
 import re
+
+import babelfish
+import guessit
+
+from ittup.common.trackers.signs_list import SIGNS_LIST
+from ittup.common.trackers.tags_list import TAGS_LIST
 from ittup.common.utility import ManageTitles, System
 from ittup.common.mediainfo import MediaFile
 from ittup.common.rename import TitleInfo
@@ -110,6 +116,12 @@ WEB_TAGS = {"WEB-DL", "WEB", "WEBDL", "WEB-DLMUX", "WEBDLMUX", "WEB-MUX", "WEBMU
 WEB_DL_TAGS = WEB_TAGS - {"HDTV"}
 ENCODE_TAGS = {"ENCODE", "WEBRIP", "BDRIP", "BRRIP", "DVDRIP", "UHDRIP", "FHDRIP", "WEB-DLRIP", "WEBDLRIP"}
 
+# Video formats of the encodes made at home: a file without source in these codecs is an encode
+ENCODE_FORMATS = {"AV1", "VP9"}
+# Encoders other than x264/x265 in 'Writing application' (General) or 'Writing library' (video): the video was
+# encoded again (HandBrake always encodes the video, it can't copy it)
+HOME_ENCODER = re.compile(r"handbrake|svt[-_ ]?av1|libaom|aomenc|rav1e|libvpx", re.IGNORECASE)
+
 # How each release type writes the 264/265 codec
 video_codec_labels = {
     "untouched": {"264": "AVC", "265": "HEVC"},
@@ -137,10 +149,19 @@ TAG_NORMALIZE = {
 }
 
 
+# The end of a file name: the release group is right before it
+VIDEO_EXTENSION = re.compile(r"\.(?:mp4|mkv|avi|mov|wmv|flv|webm|mpeg|mpg|m4v|m2ts|ts|3gp)$", re.IGNORECASE)
+# Words guessit reads as a release group at the end of a name that are not one ('Film.H264-MULTI'), and the
+# tags of the title ('Film.1990.REMUX.VU')
+# The video codecs written in a name: never a release group, also when SIGNS_LIST has them ('XVID')
+VIDEO_CODECS = {"XVID", "DIVX", "H264", "H265", "HEVC", "AVC", "AV1"}
+NOT_A_GROUP = ({"MULTI", "DUAL", "SUB", "SUBS", "SUBITA", "ITALIAN", "ENGLISH"} | VIDEO_CODECS
+               | {tag.upper() for tag in TAGS_LIST})
+
+
 class SearchTags(object):
     def __init__(self, filename, title: str, year: str, season: int, episode: int,
-                 media: Media, tags_position: list, tags_list: dict, sign_list: dict, ban_list: dict,
-                 releaser_sign: str):
+                 media: Media, tags_position: list, releaser_sign: str):
 
         self.mediafile: MediaFile = media.mediafile
         self.tags_position = tags_position
@@ -160,13 +181,15 @@ class SearchTags(object):
         self.assumed_encode = False
         # No source in the name nor in MediaInfo, no encoder signature and H264/H.265 in the name: a WEB-DL
         self.assumed_web_dl = False
+        # No source in the name nor in MediaInfo: an encode with the E-AC-3 audio of a streaming service
+        self.assumed_webrip = False
+        # Why a file with no source is taken as an encode (es. 'AV1', 'HandBrake')
+        self.encode_hint = "x264/x265 signature or codec in the name"
         self.original_language: str = DEFAULT_ORIGINAL_LANGUAGE
         # Why the file may not be what its name says (es. a fake REMUX): the upload asks for moderation
         self.review_reasons: list[str] = []
 
-        self.TAG_TYPES: dict = tags_list
-        self.SIGNS_LIST: dict = sign_list
-        self.BAN_LIST: dict = ban_list
+        self.TAG_TYPES: dict = TAGS_LIST
 
     @staticmethod
     def normalize_version_tag(tag: str) -> str:
@@ -277,8 +300,7 @@ class SearchTags(object):
         return tags
 
     def process(self) -> tuple[str, dict]:
-        # Remove banned items from categories
-        self.tags_position = [x.lower() for x in self.tags_position if x not in self.BAN_LIST]
+        self.tags_position = [x.lower() for x in self.tags_position]
         self.tags_dict.update(self.find_tags(self.filename))
 
         # /// Tags with no categories
@@ -301,9 +323,12 @@ class SearchTags(object):
                 self.mediainfo_tags = found
                 self.tags_dict.update({category: list(tags) for category, tags in found.items()})
                 source = ' '.join(sum(found.values(), []))
-                if self.assumed_encode:
+                if self.assumed_webrip:
                     custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
-                                           f" (x264/x265 signature or codec in the name)")
+                                           f" ({self.encode_hint}) with E-AC-3 audio")
+                elif self.assumed_encode:
+                    custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
+                                           f" ({self.encode_hint})")
                 elif self.assumed_web_dl:
                     custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' from the"
                                            f" H.264/H.265 codec in the name (no x264/x265 signature)")
@@ -374,9 +399,8 @@ class SearchTags(object):
             self.tags_dict.update({'season': se_str})
 
         if not self.releaser_sign:
-            # If releaser_sign is not defined in the configuration file,
-            # try to detect a known sign from SIGN_LIST
-            self.releaser_sign = self.detect_releaser(self.filename, self.SIGNS_LIST)
+            # No -tag nor RELEASER_SIGN: the release group of the file name
+            self.releaser_sign = self.detect_releaser(self.filename)
 
         return self.ordered_title()
 
@@ -533,15 +557,44 @@ class SearchTags(object):
             return {'source': ['BluRay']} if encoded else {'source': ['BluRay'], 'remux': ['REMUX']}
         if 'dvd' in medium:
             return {'source': ['DVDRip']} if encoded else {}
-        if self.no_source_web_dl(video):
+        home_encoder = self.home_encoder(general, video)
+        if not home_encoder and self.no_source_web_dl(video):
             # The releaser writes H.264/H.265 for the stream of the service and x264/x265 for their own encode
             self.assumed_web_dl = True
             return {'source': ['WEB-DL']}
-        if self.no_source_encode(video):
+        if home_encoder or self.no_source_encode(video):
+            if home_encoder:
+                self.encode_hint = home_encoder
+            if self.web_audio():
+                # E-AC-3 is the audio of the streaming services, not of the Blu-ray: the encode of a WEB-DL
+                self.assumed_webrip = True
+                return {'source': ['WEBRip']}
             # The tracker type Encode is the encode of a Blu-ray (WEBRip, BDRip and DVDRip have their own type)
             self.assumed_encode = True
             return {'source': ['BluRay']}
         return {}
+
+    @staticmethod
+    def home_encoder(general: dict, video: dict) -> str | None:
+        """
+        Why a video with no source is an encode made at home, beyond the x264/x265 signature: an AV1/VP9 video
+        ('AV1') or the name of an encoder in 'Writing application' (General) or 'Writing library' (video)
+        ('HandBrake'). None when neither tells it
+        """
+        for text in (general.get('writing_application'), video.get('writing_library')):
+            match = HOME_ENCODER.search(str(text or ''))
+            if match:
+                return match.group(0)
+        video_format = str(video.get('format') or '')
+        return video_format if video_format in ENCODE_FORMATS else None
+
+    def web_audio(self) -> bool:
+        """
+        An E-AC-3 audio track (also E-AC-3 JOC, Atmos): the audio of the streaming services, almost never the main
+        audio of a Blu-ray (AC-3, DTS, TrueHD, PCM)
+        """
+        audio_tracks = getattr(self.mediafile, 'audio_track', None) or []
+        return any(str(audio.get('format') or '').upper().startswith('E-AC-3') for audio in audio_tracks)
 
     def no_source_encode(self, video: dict) -> bool:
         """
@@ -596,13 +649,26 @@ class SearchTags(object):
         return families.pop() if len(families) == 1 else None
 
     @staticmethod
+    def name_codec_spellings(filename: str) -> set[str]:
+        """
+        How the file name writes the codec: 'x' (x264/x265), 'h' (H264/H.265), 'avc', 'hevc'
+        """
+        return {(match.group(1) or match.group(3) or match.group(4)).lower()
+                for match in NAME_CODEC_PATTERN.finditer(filename)}
+
+    @staticmethod
     def name_web_codec(filename: str) -> bool:
         """
         The file name writes the codec only as H264, H.264, H265 or H.265: not x264/x265, AVC or HEVC
         """
-        spellings = {(match.group(1) or match.group(3) or match.group(4)).lower()
-                     for match in NAME_CODEC_PATTERN.finditer(filename)}
-        return spellings == {"h"}
+        return SearchTags.name_codec_spellings(filename) == {"h"}
+
+    @staticmethod
+    def name_encode_codec(filename: str) -> bool:
+        """
+        The file name writes the codec only as x264 or x265: the releaser's own encode
+        """
+        return SearchTags.name_codec_spellings(filename) == {"x"}
 
     def web_dl_source(self) -> bool:
         """
@@ -740,7 +806,12 @@ class SearchTags(object):
                         f" a WEB-DL keeps the stream of the service. Check the source in the name")
                     self.add_review_reason(f"possible WEBRip: {home_encode}")
         else:
-            label = "encode" if self.encoder_signature(video) else "web"
+            # BluRay alone or no source: the x264/x265 signature makes it an encode. When the name writes the source
+            # (es. 'Movie.2025.1080p.BluRay.x264-GRP') x264/x265 in the name do too: the signature is often removed.
+            # A source read from MediaInfo (es. a DVD copy) is not overruled by the name
+            name_source = bool(self.tags_dict.get('source')) and not self.mediainfo_tags
+            encoded = self.encoder_signature(video) or (name_source and self.name_encode_codec(self.filename))
+            label = "encode" if encoded else "web"
 
         return {category: video_codec_labels[label][family]}
 
@@ -814,36 +885,57 @@ class SearchTags(object):
         return tags
 
     @staticmethod
-    def detect_releaser(name: str, signs_list: dict) -> str:
+    def detect_releaser(name: str) -> str:
         """
-            normalize both signs_list and base_name
-            find the start/end position of the matched sign
-            extract the substring from the original base_name
+        The release group at the end of a file or folder name, with a '-' before it: '-NAHOM' from '..H.264-NAHOM',
+        '-LFi' from '..AVC.LFi', '-Dr4gon MIRCrew' from '..x264-Dr4gon MIRCrew.mkv'. '' when there is none
+
+        guessit reads it. It counts only at the end of the name after a separator ('Spider-Man.2002..' has no group)
+        and when it isn't a language or a word like MULTI ('..AC3.ITA-ENG'). Otherwise the releasers of SIGNS_LIST
+        are searched at the end of the name, the longest first ('SP33DY94-MIRCREW' before 'MIRCREW')
         """
-        # Strip the title
-        base_name = str(name).strip()
+        base_name = VIDEO_EXTENSION.sub("", str(name).strip())
 
-        # sort dictionary from the longest to shortest to avoid partial result (es. 'crew' instead di 'mircrew')
-        tokens_signs_list_sorted = sorted(signs_list.keys(), key=len, reverse=True)
+        group = guessit.guessit(base_name).get("release_group")
+        if isinstance(group, str) and SearchTags.is_release_group(group, base_name):
+            return f"-{group}"
 
-        video_exts = [
-            "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "mpeg", "mpg", "m4v", "ts", "3gp"
-        ]
+        return SearchTags.sign_at_the_end(base_name, [sign for sign in SIGNS_LIST if sign.upper() not in VIDEO_CODECS])
 
-        # Regex per catturare l'estensione alla fine (case insensitive)
-        pattern = rf"\.({'|'.join(video_exts)})$"
-
-        # # Search for signs in the base_name only at the end of the string
-        base_name = re.sub(pattern, "", base_name, flags=re.IGNORECASE)
-
-        # Search for the sign at the end of base_name: '-', '_', '.' and spaces between the words of a sign
-        # are interchangeable, so 'IDN-CREW' also finds 'iDN_CreW' instead of stopping at 'CreW'
-        for token in tokens_signs_list_sorted:
-            words = [word for word in re.split(r"[-_. ]+", str(token)) if word]
+    @staticmethod
+    def sign_at_the_end(base_name: str, signs) -> str:
+        """
+        The longest sign of signs at the end of base_name, after a separator, with a '-' before it. '' when none is
+        """
+        # '-', '_', '.' and spaces between the words of a sign are interchangeable, so 'IDN-CREW' also finds
+        # 'iDN_CreW' instead of stopping at 'CreW'
+        for sign in sorted(signs, key=len, reverse=True):
+            words = [word for word in re.split(r"[-_. ]+", str(sign)) if word]
             if not words:
                 continue
-            pattern = r"[-_. ]+".join(re.escape(word) for word in words) + "$"
+            pattern = r"(?<![^\W_])" + r"[-_. ]+".join(re.escape(word) for word in words) + r"\]?$"
             match = re.search(pattern, base_name, re.IGNORECASE)
             if match:
-                return f"-{match.group(0)}"
+                return f"-{match.group(0).rstrip(']')}"
         return ""
+
+    @staticmethod
+    def is_release_group(group: str, base_name: str) -> bool:
+        """
+        The release group guessit read is at the end of the name, after a separator, and is not a language or a tag
+        """
+        if not re.search(r"[-. _\[]" + re.escape(group) + r"\]?$", base_name, re.IGNORECASE):
+            return False
+        if group.upper() in NOT_A_GROUP:
+            return False
+        # A group with a tag among its words took part of the name with it: 'Sub - iDN_CreW' from '..Sub - iDN_CreW'
+        words = [word for word in re.split(r"[-_. ]+", group) if word]
+        if len(words) > 1 and any(word.upper() in NOT_A_GROUP for word in words):
+            return False
+        for language in (babelfish.Language.fromalpha3b, babelfish.Language.fromalpha2):
+            try:
+                language(group.lower())
+                return False
+            except (ValueError, KeyError, babelfish.Error):
+                pass
+        return True

@@ -102,7 +102,7 @@ L'**ordine** con cui i tag compongono il titolo del torrent, per film e serie. P
 
 Con `True` il bot **rinomina su disco i file originali** come il titolo mostrato sul tracker, con i punti al posto degli spazi, prima di creare il torrent: `film.2021.1080p.web-dl.mkv` diventa `Spider-Man.No.Way.Home.2021.1080p.WEB-DL.DD+.5.1.ITA.ENG.H.264.mkv`. Vale per `-u`, `-f`, `-scan` e `-watcher`, per film e serie.
 
-Per una cartella, la cartella prende il titolo; lo prende anche il file video di una cartella con un film, e in un pack di stagione ogni episodio prende il titolo con il suo `SxxExx`. Una cartella con più film mantiene i nomi dei file. I caratteri non validi nel nome di un file (`:` `?` `*`…) vengono tolti.
+Per una cartella, la cartella prende il titolo; lo prende anche il file video di una cartella con un film, e in un pack di stagione ogni episodio prende il titolo con il suo `SxxExx`. Un episodio mantiene il suo titolo dopo `SxxExx`: `Serie S02E07 Che il gioco abbia inizio 1080p HEVC.mkv` diventa `Serie.S02E07.Che.il.gioco.abbia.inizio.1080p.WEB-DL…H.265.mkv`. Una cartella con più film mantiene i nomi dei file. I caratteri non validi nel nome di un file (`:` `?` `*`…) vengono tolti.
 
 Prima di rinominare, il bot **controlla il nome attuale** con quello che dovrebbe dire (dal titolo e dal MediaInfo):
 

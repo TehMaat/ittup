@@ -97,6 +97,28 @@ def episode_name(name: str, pack: str | None, season: int | None, episode: int |
     return re.sub(pattern, f"S{int(season):02d}E{int(episode):02d}", name, count=1)
 
 
+# SxxExx of an episode in a name with dots: 'S02E07', 'S01E01-E02', 'S01E01E02'
+EPISODE_TAG = re.compile(r"(?<![^.])S\d{1,3}E\d{1,4}(?:-?E\d{1,4})*(?![^.])", re.IGNORECASE)
+
+
+def with_episode_title(target: str, old_name: str) -> str:
+    """
+    Keep the episode title of the old name after the SxxExx of the new one: the title on the tracker never has it
+    'Show.S02E07.1080p' with 'Show S02E07 Che il gioco abbia inizio 1080p HEVC' ->
+    'Show.S02E07.Che.il.gioco.abbia.inizio.1080p'. The target is returned as it is without an episode title
+    """
+    episode_title = guessit.guessit(old_name).get("episode_title")
+    if not isinstance(episode_title, str) or not episode_title.strip():
+        return target
+    match = EPISODE_TAG.search(target)
+    if not match:
+        return target
+    words = title_name(episode_title)
+    if not words or f".{words.lower()}." in f".{target.lower()}.":
+        return target
+    return f"{target[:match.end()]}.{words}{target[match.end():]}"
+
+
 @dataclass
 class TitleInfo:
     """
@@ -227,7 +249,7 @@ def rename_to_title(path: str, display_name: str, video_files: list[str], pack: 
                            f" against the title '{name}'")
     if os.path.isfile(path):
         stem, ext = os.path.splitext(os.path.basename(path))
-        return apply_plan(path, plan_name(stem, name, info), ext), {}
+        return apply_plan(path, plan_name(stem, with_episode_title(name, stem), info), ext), {}
 
     renamed = {}
     for file in video_files:
@@ -240,7 +262,7 @@ def rename_to_title(path: str, display_name: str, video_files: list[str], pack: 
         if not target:
             continue
         file_path = os.path.join(path, file)
-        new_path = apply_plan(file_path, plan_name(stem, target, info), ext)
+        new_path = apply_plan(file_path, plan_name(stem, with_episode_title(target, stem), info), ext)
         if new_path != file_path:
             renamed[file] = os.path.basename(new_path)
     return apply_plan(path, plan_name(os.path.basename(path), name, info)), renamed

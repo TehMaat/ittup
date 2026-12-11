@@ -143,7 +143,7 @@ def test_a_folder_with_more_movies_keeps_the_file_names(tmp_path):
     assert sorted(p.name for p in (tmp_path / "Saga.1080p").iterdir()) == ["movie.one.2001.mkv", "movie.two.2003.mkv"]
 
 
-from ittup.common.rename import TitleInfo, plan_name, rename_to_title
+from ittup.common.rename import TitleInfo, plan_name, rename_to_title, with_episode_title
 
 TITLE = "Spider-Man.No.Way.Home.2021.1080p.WEB-DL.DD+.5.1.ITA.ENG.H.264"
 INFO = TitleInfo(resolution="1080p", family="264", source="WEB-DL", year=2021)
@@ -230,3 +230,61 @@ def test_rename_files_adds_the_default_source(tmp_path):
     path.write_bytes(b"")
     new_path, _ = rename_to_title(str(path), title, [], None, {}, info)
     assert new_path == str(tmp_path / "movie.2020.1080p.WEB-DL.ddp5.1.x264-grp.mkv")
+
+
+DEXTER = "Dexter꞉ Resurrection S02E07 Che il gioco abbia inizio 1080p HEVC"
+DEXTER_TITLE = "Dexter: Resurrection S02E07 1080p FullHD WEB-DL DD+ 5.1 DD+ 5.1 Atmos ITA ENG SUBS SDR H.265"
+
+
+@pytest.mark.parametrize("target, old_name, expected", [
+    ("Dexter.Resurrection.S02E07.1080p.H.265", DEXTER, "Dexter.Resurrection.S02E07.Che.il.gioco.abbia.inizio.1080p.H.265"),
+    ("Show.S01E01.1080p", "Show.S01E01.Pilot.1080p.WEB-DL.DDP5.1.H.264-NAHOM", "Show.S01E01.Pilot.1080p"),
+    ("Show.S01E01-E02.1080p", "Show S01E01-E02 Titolo Doppio 1080p", "Show.S01E01-E02.Titolo.Doppio.1080p"),
+    # Characters not valid in a file name are removed as from the rest of the name
+    ("Show.S01E02.1080p", "Show S01E02 Chi è? Lui: il capo 1080p", "Show.S01E02.Chi.è.Lui.il.capo.1080p"),
+    # No episode title: the target as it is
+    ("Show.S01E05.1080p", "Show.S01E05.1080p.WEB-DL.ITA.ENG", "Show.S01E05.1080p"),
+    ("Show.S04E01.1080p", "show.s04e01.1080p", "Show.S04E01.1080p"),
+    # No SxxExx in the target (a movie, a season folder)
+    ("Show.S04.1080p", "Show S04E01 Pilot 1080p", "Show.S04.1080p"),
+    ("Movie.2020.1080p", "Movie 2020 1080p", "Movie.2020.1080p"),
+    # The episode title already in the target
+    ("Show.S01E01.Pilot.1080p", "Show S01E01 Pilot 1080p", "Show.S01E01.Pilot.1080p"),
+])
+def test_with_episode_title(target, old_name, expected):
+    assert with_episode_title(target, old_name) == expected
+
+
+def test_an_episode_renamed_as_the_title_keeps_its_episode_title(tmp_path):
+    # Issue #198: the name misses the audio codec, the new name kept no episode title
+    episode = tmp_path / f"{DEXTER}.mkv"
+    episode.write_bytes(b"x")
+    new_path, renamed = rename_to_title(str(episode), DEXTER_TITLE, [], None, {},
+                                        TitleInfo(resolution="1080p", family="265", source="WEB-DL"))
+    assert new_path == str(tmp_path / "Dexter.Resurrection.S02E07.Che.il.gioco.abbia.inizio.1080p.FullHD.WEB-DL"
+                                      ".DD+.5.1.DD+.5.1.Atmos.ITA.ENG.SUBS.SDR.H.265.mkv")
+    assert renamed == {}
+
+
+def test_each_episode_of_a_pack_keeps_its_episode_title(tmp_path):
+    folder = tmp_path / "show.s01"
+    folder.mkdir()
+    files = ["Show S01E01 Pilot 720p.mkv", "Show S01E02 Il ritorno 720p.mkv", "show.s01e03.mkv"]
+    for name in files:
+        (folder / name).write_bytes(b"x")
+    new_path, renamed = rename_to_title(str(folder), "Show S01 1080p WEB-DL DD+ 5.1 ITA H.264", files, "S01",
+                                        {files[0]: (1, 1), files[1]: (1, 2), files[2]: (1, 3)},
+                                        TitleInfo(resolution="1080p", family="264", source="WEB-DL"))
+    # The folder is renamed as today, with no episode title
+    assert new_path == str(tmp_path / "Show.S01.1080p.WEB-DL.DD+.5.1.ITA.H.264")
+    assert renamed == {files[0]: "Show.S01E01.Pilot.1080p.WEB-DL.DD+.5.1.ITA.H.264.mkv",
+                       files[1]: "Show.S01E02.Il.ritorno.1080p.WEB-DL.DD+.5.1.ITA.H.264.mkv",
+                       files[2]: "Show.S01E03.1080p.WEB-DL.DD+.5.1.ITA.H.264.mkv"}
+
+
+def test_an_episode_that_only_gets_the_source_is_unchanged(tmp_path):
+    episode = tmp_path / "Show.S01E01.Pilot.1080p.DDP5.1.H.264-GRP.mkv"
+    episode.write_bytes(b"x")
+    new_path, _ = rename_to_title(str(episode), "Show S01E01 1080p WEB-DL DD+ 5.1 ITA H.264", [], None, {},
+                                  TitleInfo(resolution="1080p", family="264", source="WEB-DL"))
+    assert new_path == str(tmp_path / "Show.S01E01.Pilot.1080p.WEB-DL.DDP5.1.H.264-GRP.mkv")

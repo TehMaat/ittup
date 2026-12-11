@@ -10,16 +10,41 @@ RPU_ERROR = "[hevc @ 0x55d0c0a1b2c0] RPU validation failed: 0 <= el_bit_depth_mi
 HEVC_ERROR = "[hevc @ 0x55d0c0a1b2c0] Invalid NAL unit size (1234 > 567)."
 
 
-def fake_ffprobe(monkeypatch, frames_stderr: str = "", last_frame: float = 900.0, returncode: int = 0):
+def packets_and_frames(*times: float) -> str:
+    """ The csv of ffprobe: a packet and its frame at each time """
+    return "".join(f"packet,{time},{time}\nframe,{time}\n" for time in times)
+
+
+# #128: VC-1 in MKV, MPEG-4 with B-frames in AVI: after the seek the frames have no timestamp, the packets have the dts
+NO_FRAME_TIMESTAMPS = """packet,N/A,99.916667
+packet,99.958333,99.958333
+packet,100.000000,100.000000
+frame,N/A
+packet,N/A,499.916667
+packet,499.958333,499.958333
+packet,500.000000,500.000000
+frame,N/A
+packet,N/A,899.916667
+packet,899.958333,899.958333
+packet,900.000000,900.000000
+frame,N/A
+"""
+
+
+def fake_ffprobe(monkeypatch, frames_stderr: str = "", last_frame: float = 900.0, returncode: int = 0,
+                 stdout: str | None = None):
     """
-    ffprobe that reads the duration and decodes frames up to last_frame; records the read intervals
+    ffprobe that reads the duration and decodes frames up to last_frame (or prints stdout); records the arguments
+    of the frames call
     """
     calls = []
 
     def ffprobe(arguments):
         if "-read_intervals" in arguments:
             calls.append(arguments[arguments.index("-read_intervals") + 1])
-            return returncode, f"100.0,\n500.0,\n{last_frame},\n", frames_stderr
+            calls.append(arguments[arguments.index("-show_entries") + 1])
+            output = packets_and_frames(100.0, 500.0, last_frame) if stdout is None else stdout
+            return returncode, output, frames_stderr
         return 0, json.dumps({"format": {"duration": str(DURATION)}}), ""
 
     monkeypatch.setattr(MediaIntegrity, "ffprobe", staticmethod(ffprobe))
@@ -30,19 +55,45 @@ def fake_ffprobe(monkeypatch, frames_stderr: str = "", last_frame: float = 900.0
 def test_default_range_samples_10_50_90(monkeypatch):
     calls = fake_ffprobe(monkeypatch)
     assert MediaIntegrity.check_file("video.mkv") == (None, None)
-    assert calls == ["100.00%+#3,500.00%+#3,900.00%+#3"]
+    assert calls == ["100.00%+#3,500.00%+#3,900.00%+#3", "packet=pts_time,dts_time:frame=best_effort_timestamp_time"]
 
 
 def test_custom_range(monkeypatch):
     calls = fake_ffprobe(monkeypatch, last_frame=800.0)
     assert MediaIntegrity.check_file("video.mkv", start=20, end=80) == (None, None)
-    assert calls == ["200.00%+#3,500.00%+#3,800.00%+#3"]
+    assert calls[0] == "200.00%+#3,500.00%+#3,800.00%+#3"
 
 
 def test_truncated_before_the_end_of_the_range(monkeypatch):
     fake_ffprobe(monkeypatch, last_frame=600.0)
     error, _ = MediaIntegrity.check_file("video.mkv")
     assert error.startswith("truncated")
+
+
+def test_frames_without_timestamps_are_not_truncated(monkeypatch):
+    # #128: the packets read at 90% say the end of the file is there
+    fake_ffprobe(monkeypatch, stdout=NO_FRAME_TIMESTAMPS)
+    assert MediaIntegrity.check_file("video.mkv") == (None, None)
+
+
+def test_truncated_by_the_packets_timestamps(monkeypatch):
+    fake_ffprobe(monkeypatch, stdout=NO_FRAME_TIMESTAMPS.replace("899.", "599.").replace("900.", "600."))
+    assert MediaIntegrity.check_file("video.mkv") == ("truncated: no frames after 600s of 1000s", None)
+
+
+def test_frames_without_any_timestamp_are_fine(monkeypatch):
+    fake_ffprobe(monkeypatch, stdout="packet,N/A,N/A\nframe,N/A\n" * 3)
+    assert MediaIntegrity.check_file("video.mkv") == (None, None)
+
+
+def test_packets_without_frames(monkeypatch):
+    fake_ffprobe(monkeypatch, stdout="packet,100.0,100.0\npacket,500.0,500.0\npacket,900.0,900.0\n")
+    assert MediaIntegrity.check_file("video.mkv") == ("no video frame decoded", None)
+
+
+def test_frame_times_skips_other_sections():
+    stdout = "packet,1.0,0.958\nframe,N/A\nside_data,\nframe,2.5\n\n"
+    assert MediaIntegrity.frame_times(stdout) == (2, [1.0, 0.958, 2.5])
 
 
 @pytest.mark.parametrize("ignore", [False, True])

@@ -91,6 +91,23 @@ class MediaIntegrity:
         return "\n".join(line for line in lines if line not in dolby_vision).strip(), dolby_vision
 
     @staticmethod
+    def frame_times(stdout: str) -> tuple[int, list[float]]:
+        """
+        The decoded frames and the timestamps of the packets and frames read, from the csv of ffprobe
+
+        A frame decoded after a seek can have no timestamp (VC-1 in MKV, MPEG-4 with B-frames in AVI: #128),
+        its packets have the container's one
+        """
+        frames, times = 0, []
+        for line in stdout.splitlines():
+            section, *values = line.strip().split(",")
+            if section not in ("packet", "frame"):
+                continue
+            frames += section == "frame"
+            times += [float(value) for value in values if value not in ("", "N/A")]
+        return frames, times
+
+    @staticmethod
     def check_file(path: str, start: int = DEFAULT_START, end: int = DEFAULT_END,
                    ignore_dolby_vision: bool = False) -> tuple[str | None, str | None]:
         """
@@ -116,7 +133,7 @@ class MediaIntegrity:
                              for position in MediaIntegrity.sample_positions(start, end))
         returncode, stdout, stderr = MediaIntegrity.ffprobe(
             ["-select_streams", "v:0", "-read_intervals", intervals,
-             "-show_entries", "frame=best_effort_timestamp_time", "-of", "csv=p=0", path])
+             "-show_entries", "packet=pts_time,dts_time:frame=best_effort_timestamp_time", "-of", "csv", path])
         ignored = None
         if ignore_dolby_vision and returncode == 0:
             stderr, dolby_vision = MediaIntegrity.split_dolby_vision(stderr)
@@ -125,11 +142,12 @@ class MediaIntegrity:
         if returncode != 0 or stderr:
             return MediaIntegrity.first_error(stderr, returncode), None
 
-        timestamps = [float(line.strip(" ,")) for line in stdout.splitlines() if line.strip(" ,") not in ("", "N/A")]
-        if not timestamps:
+        frames, timestamps = MediaIntegrity.frame_times(stdout)
+        if not frames:
             return "no video frame decoded", None
         # The duration in the header is still the full one: a truncated file has no frames near the end
-        if max(timestamps) < duration * end / 100 - max(duration * TRUNCATED_MARGIN, TRUNCATED_MARGIN_SECONDS):
+        if timestamps and max(timestamps) < (duration * end / 100
+                                             - max(duration * TRUNCATED_MARGIN, TRUNCATED_MARGIN_SECONDS)):
             return f"truncated: no frames after {max(timestamps):.0f}s of {duration:.0f}s", None
         return None, ignored
 

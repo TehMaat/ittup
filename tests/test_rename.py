@@ -209,3 +209,24 @@ def test_title_info_from_the_tags():
                         releaser_sign="")
     search.process()
     assert search.title_info() == TitleInfo(resolution="2160p", family="265", source="BluRay REMUX", year=2020)
+
+
+def test_rename_files_adds_the_default_source(tmp_path):
+    # Issue #187: DEFAULT_SOURCE gives the title and RENAME_FILES the same source
+    from types import SimpleNamespace
+    from ittup.common.tags import SearchTags
+    name = "movie.2020.1080p.ddp5.1.x264-grp"
+    mediafile = SimpleNamespace(general_track={}, video_track=[{"format": "AVC"}], audio_track=[], subtitle_track=[])
+    media = SimpleNamespace(mediafile=mediafile, torrent_pack=False, resolution="1080p", pack=None)
+    search = SearchTags(filename=f"{name}.mkv", title="Movie", year=2020, season=None, episode=None, media=media,
+                        tags_position=["title", "year", "resolution", "source", "vcodec"], releaser_sign="",
+                        default_source="WEB-DL")
+    title = search.process()[0]
+    assert "WEB-DL" in title
+    info = search.title_info()
+    assert info.source == "WEB-DL"
+
+    path = tmp_path / f"{name}.mkv"
+    path.write_bytes(b"")
+    new_path, _ = rename_to_title(str(path), title, [], None, {}, info)
+    assert new_path == str(tmp_path / "movie.2020.1080p.WEB-DL.ddp5.1.x264-grp.mkv")

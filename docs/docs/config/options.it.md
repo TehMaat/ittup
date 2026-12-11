@@ -124,6 +124,21 @@ Renamed 'film.2021.1080p.ddp5.1.h.264-grp.mkv' -> 'film.2021.1080p.WEB-DL.ddp5.1
 !!! warning "File in seed altrove"
     Un file rinominato non viene più trovato dai client che lo stavano già seedando con il vecchio nome.
 
+## Sorgente di riserva
+
+```json
+"DEFAULT_SOURCE": "",
+```
+
+La sorgente dei file di cui né il nome né il MediaInfo dicono la sorgente, es. `"WEB-DL"` su una seedbox che scarica solo WEB-DL. Vuota (il default), il bot la deduce dal codec scritto nel nome, come descritto in [Sorgente dal MediaInfo](../usage/tags.md#sorgente-dal-mediainfo).
+
+- Il valore è un tag di tipo sorgente della lista dei tag, maiuscolo o minuscolo: `WEB-DL`, `WEBRip`, `BluRay`, `HDTV`… Il titolo lo scrive come la lista dei tag (`web-dl` e `WEB` diventano `WEB-DL`). Qualsiasi altro valore ferma il bot con `Please Fix 'DEFAULT_SOURCE'`.
+- Si usa **solo** quando né il nome né il MediaInfo dicono la sorgente: `WEBRip` nel nome, il nome di una release nei metadati o `Original source medium: Blu-ray` vincono sempre. Quando si usa, prevale sulla deduzione dal codec (`x264` nel nome non viene più preso come un encode `BluRay`).
+- Il titolo, il tipo del tracker e [`RENAME_FILES`](#rinomina-i-file-come-il-titolo) prendono la stessa sorgente: `film.2021.1080p.ddp5.1.x264-grp.mkv` ha il titolo `... 1080p WEB-DL ... H.264` e, con `RENAME_FILES`, il nome `film.2021.1080p.WEB-DL.ddp5.1.x264-grp.mkv`.
+- Un video ricodificato in casa (x264/x265 con CRF e senza VBV) con `DEFAULT_SOURCE` `WEB-DL` riceve comunque l'avviso `possible WEBRip` e l'upload chiede la moderazione.
+
+Il log lo dice: `Source not in the file name nor in MediaInfo: 'WEB-DL' from DEFAULT_SOURCE`.
+
 ## File corrotti
 
 ```json

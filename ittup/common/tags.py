@@ -161,11 +161,13 @@ NOT_A_GROUP = ({"MULTI", "DUAL", "SUB", "SUBS", "SUBITA", "ITALIAN", "ENGLISH"} 
 
 class SearchTags(object):
     def __init__(self, filename, title: str, year: str, season: int, episode: int,
-                 media: Media, tags_position: list, releaser_sign: str):
+                 media: Media, tags_position: list, releaser_sign: str, default_source: str | None = None):
 
         self.mediafile: MediaFile = media.mediafile
         self.tags_position = tags_position
         self.releaser_sign = releaser_sign
+        # DEFAULT_SOURCE: the source of the files whose name and MediaInfo don't tell it (es. 'WEB-DL')
+        self.default_source = default_source
         self.media: Media = media
         self.filename = filename
         self.episode = episode
@@ -185,6 +187,8 @@ class SearchTags(object):
         self.assumed_webrip = False
         # Why a file with no source is taken as an encode (es. 'AV1', 'HandBrake')
         self.encode_hint = "x264/x265 signature or codec in the name"
+        # No source in the name nor in MediaInfo: the source is DEFAULT_SOURCE
+        self.used_default_source = False
         self.original_language: str = DEFAULT_ORIGINAL_LANGUAGE
         # Why the file may not be what its name says (es. a fake REMUX): the upload asks for moderation
         self.review_reasons: list[str] = []
@@ -323,7 +327,10 @@ class SearchTags(object):
                 self.mediainfo_tags = found
                 self.tags_dict.update({category: list(tags) for category, tags in found.items()})
                 source = ' '.join(sum(found.values(), []))
-                if self.assumed_webrip:
+                if self.used_default_source:
+                    custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' from"
+                                           f" DEFAULT_SOURCE")
+                elif self.assumed_webrip:
                     custom_console.bot_log(f"Source not in the file name nor in MediaInfo: '{source}' for an encode"
                                            f" ({self.encode_hint}) with E-AC-3 audio")
                 elif self.assumed_encode:
@@ -532,6 +539,7 @@ class SearchTags(object):
         Source of a file with no source in its name, from MediaInfo:
         - the release name some files keep in their metadata title (es. 'Movie.2020.1080p.WEB-DL.H.264-GRP')
         - the disc of the remuxes made with MakeMKV and other rippers ('Original source medium: Blu-ray')
+        Then DEFAULT_SOURCE, and last the guess from the codec in the name (H264: WEB-DL, x264: BluRay encode)
         Returns the 'source' and 'remux' tags, empty when MediaInfo doesn't tell the source
         """
         general = getattr(self.mediafile, 'general_track', None) or {}
@@ -557,6 +565,12 @@ class SearchTags(object):
             return {'source': ['BluRay']} if encoded else {'source': ['BluRay'], 'remux': ['REMUX']}
         if 'dvd' in medium:
             return {'source': ['DVDRip']} if encoded else {}
+        if self.default_source:
+            # The user knows where the files come from (es. a seedbox of WEB-DL): it wins over the guesses from the
+            # codec, the encoder and the audio
+            self.used_default_source = True
+            tag = self.default_source.strip().upper()
+            return {'source': [TAG_NORMALIZE.get(tag, tag)]}
         home_encoder = self.home_encoder(general, video)
         if not home_encoder and self.no_source_web_dl(video):
             # The releaser writes H.264/H.265 for the stream of the service and x264/x265 for their own encode

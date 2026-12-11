@@ -89,6 +89,7 @@ Every key of `ittup.json`, section by section. "Default" is the value in the fil
 | `PERSONAL_RELEASE` | boolean | `False` | Personal release on every upload |
 | `AUTO_MODERATION` | boolean | `True` | Sends a possible fake REMUX or WEBRip to the staff's moderation |
 | `RENAME_FILES` | boolean | `False` | Renames the original files as the tracker title before the upload |
+| `DEFAULT_SOURCE` | string | `""` | Source of the files whose name and MediaInfo don't tell it (e.g. `WEB-DL`), for the title, the type and `RENAME_FILES` |
 | `CHECK_CORRUPTED` | boolean | `True` | Skips the corrupted video files, checked with ffprobe (5.1 or newer) before the upload |
 | `CHECK_CORRUPTED_START` | number | `10` | Start of the checked range, in percent of the duration |
 | `CHECK_CORRUPTED_END` | number | `90` | End of the checked range, in percent of the duration |

@@ -648,13 +648,26 @@ class SearchTags(object):
         return families.pop() if len(families) == 1 else None
 
     @staticmethod
+    def name_codec_spellings(filename: str) -> set[str]:
+        """
+        How the file name writes the codec: 'x' (x264/x265), 'h' (H264/H.265), 'avc', 'hevc'
+        """
+        return {(match.group(1) or match.group(3) or match.group(4)).lower()
+                for match in NAME_CODEC_PATTERN.finditer(filename)}
+
+    @staticmethod
     def name_web_codec(filename: str) -> bool:
         """
         The file name writes the codec only as H264, H.264, H265 or H.265: not x264/x265, AVC or HEVC
         """
-        spellings = {(match.group(1) or match.group(3) or match.group(4)).lower()
-                     for match in NAME_CODEC_PATTERN.finditer(filename)}
-        return spellings == {"h"}
+        return SearchTags.name_codec_spellings(filename) == {"h"}
+
+    @staticmethod
+    def name_encode_codec(filename: str) -> bool:
+        """
+        The file name writes the codec only as x264 or x265: the releaser's own encode
+        """
+        return SearchTags.name_codec_spellings(filename) == {"x"}
 
     def web_dl_source(self) -> bool:
         """
@@ -792,7 +805,12 @@ class SearchTags(object):
                         f" a WEB-DL keeps the stream of the service. Check the source in the name")
                     self.add_review_reason(f"possible WEBRip: {home_encode}")
         else:
-            label = "encode" if self.encoder_signature(video) else "web"
+            # BluRay alone or no source: the x264/x265 signature makes it an encode. When the name writes the source
+            # (es. 'Movie.2025.1080p.BluRay.x264-GRP') x264/x265 in the name do too: the signature is often removed.
+            # A source read from MediaInfo (es. a DVD copy) is not overruled by the name
+            name_source = bool(self.tags_dict.get('source')) and not self.mediainfo_tags
+            encoded = self.encoder_signature(video) or (name_source and self.name_encode_codec(self.filename))
+            label = "encode" if encoded else "web"
 
         return {category: video_codec_labels[label][family]}
 

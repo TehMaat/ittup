@@ -157,6 +157,9 @@ VIDEO_EXTENSION = re.compile(r"\.(?:mp4|mkv|avi|mov|wmv|flv|webm|mpeg|mpg|m4v|m2
 VIDEO_CODECS = {"XVID", "DIVX", "H264", "H265", "HEVC", "AVC", "AV1"}
 NOT_A_GROUP = ({"MULTI", "DUAL", "SUB", "SUBS", "SUBITA", "ITALIAN", "ENGLISH"} | VIDEO_CODECS
                | {tag.upper() for tag in TAGS_LIST})
+# HDR tags at the end of a name, also glued together: 'DVHDR10', 'DoVi.HDR10+', 'HDR10Plus' are not a release group
+HDR_TAG = r"(?:DV|DOVI|DOLBY[-_. ]?VISION|HDR10(?:\+|PLUS|P)?|HDR|HLG|SDR)"
+HDR_TAGS_ONLY = re.compile(rf"{HDR_TAG}(?:[-_. ]*{HDR_TAG})*", re.IGNORECASE)
 
 
 class SearchTags(object):
@@ -940,7 +943,7 @@ class SearchTags(object):
         """
         if not re.search(r"[-. _\[]" + re.escape(group) + r"\]?$", base_name, re.IGNORECASE):
             return False
-        if group.upper() in NOT_A_GROUP:
+        if group.upper() in NOT_A_GROUP or HDR_TAGS_ONLY.fullmatch(group):
             return False
         # A group with a tag among its words took part of the name with it: 'Sub - iDN_CreW' from '..Sub - iDN_CreW'
         words = [word for word in re.split(r"[-_. ]+", group) if word]

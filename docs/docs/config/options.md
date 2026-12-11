@@ -102,7 +102,7 @@ The **order** in which tags build the torrent title, for movies and TV shows. Yo
 
 With `True` the bot **renames the original files on disk** as the title shown on the tracker, with dots instead of spaces, before creating the torrent: `movie.2021.1080p.web-dl.mkv` becomes `Spider-Man.No.Way.Home.2021.1080p.WEB-DL.DD+.5.1.ITA.ENG.H.264.mkv`. It works with `-u`, `-f`, `-scan` and `-watcher`, for movies and TV shows.
 
-For a folder, the folder takes the title; the video file of a movie folder takes it too, and in a season pack each episode takes the title with its own `SxxExx`. A folder with more movies keeps the file names. Characters that are not valid in a file name (`:` `?` `*`…) are removed.
+For a folder, the folder takes the title; the video file of a movie folder takes it too, and in a season pack each episode takes the title with its own `SxxExx`. An episode keeps its episode title after the `SxxExx`: `Show S02E07 The Beginning 1080p HEVC.mkv` becomes `Show.S02E07.The.Beginning.1080p.WEB-DL…H.265.mkv`. A folder with more movies keeps the file names. Characters that are not valid in a file name (`:` `?` `*`…) are removed.
 
 Before renaming, the bot **checks the current name** against what it should say (from the title and MediaInfo):
 

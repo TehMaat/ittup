@@ -142,7 +142,12 @@ TAG_NORMALIZE = {
     "WEB": "WEB-DL",
     "WEBDL": "WEB-DL",
     "WEBMUX": "WEBMux",
+    "WEB-MUX": "WEB-Mux",
+    "WEB-DLMUX": "WEB-DLMux",
+    "WEBDLMUX": "WEBDLMux",
     "DLMUX": "DLMux",
+    "BDMUX": "BDMux",
+    "DVDMUX": "DVDMux",
     "BDRIP": "BDRip",
     "WEBRIP": "WEBRip",
     "UHDRIP": "UHDRip",
@@ -296,6 +301,9 @@ class SearchTags(object):
                 # The title writes the tag as the tags list does, not as the file name ('Repack' -> 'REPACK')
                 tags.setdefault(category, []).append(TAG_NORMALIZE.get(tag.upper(), tag))
                 positions.setdefault(category, []).append(match.start())
+                # Hide the tag from the shorter ones, keeping the positions: 'WEB-DLMux' is not also 'WEB' and
+                # 'DLMux', 'WEB-MUX' not also 'MUX'
+                text = text[:match.start()] + " " * len(match.group(0)) + text[match.end():]
         # Remux tags in the order of the name, but always 'VU REMUX' (the ItaTorrents type), never 'REMUX VU'
         if len(tags.get('remux', [])) > 1:
             remux = [tag for _, tag in sorted(zip(positions['remux'], tags['remux']))]
@@ -364,7 +372,9 @@ class SearchTags(object):
             if category == "remux":
                 remux_tags = self.tags_dict.get('remux', None)
                 if remux_tags:
-                    if not any('remux' in tag.lower() for tag in remux_tags):
+                    # 'VU' and 'UNTOUCHED' are written 'VU REMUX': a *Mux tag (REMUX, BDMux, DLMux, DVDMux) is
+                    # already the type of the release and gets no REMUX after it
+                    if not any(str(tag).upper().endswith('MUX') for tag in remux_tags):
                         remux_tags.append('REMUX')
                         self.tags_dict.update({'remux': remux_tags})
 

@@ -79,6 +79,12 @@ def test_the_source_between_special_characters(filename, expected):
     ("Titolo.1990.1080p.REMUX.VU.mkv", "Titolo 1990 VU REMUX"),
     ("Titolo 1990 1080p Remux vu.mkv", "Titolo 1990 VU REMUX"),
     ("Titolo 1990 1080p BluRay REMUX.mkv", "Titolo 1990 BluRay REMUX"),
+    ("Titolo 1990 1080p UNTOUCHED.mkv", "Titolo 1990 UNTOUCHED REMUX"),
+    # A *Mux tag gets no REMUX after it: 'BDMux', not 'BDMUX REMUX'
+    ("Titolo.1990.1080p.BDMux.ITA.ENG.DD5.1.x264-BlackBit.mkv", "Titolo 1990 BDMux-BlackBit"),
+    ("Titolo.1990.1080p.DLMux.ITA.ENG.H264.mkv", "Titolo 1990 DLMux"),
+    ("Titolo.1990.DVDMux.ITA.XviD.avi", "Titolo 1990 DVDMux"),
+    ("Titolo.1990.1080p.BDREMUX.mkv", "Titolo 1990 BDREMUX"),
 ])
 def test_the_remux_tags_are_vu_remux(filename, expected):
     from types import SimpleNamespace

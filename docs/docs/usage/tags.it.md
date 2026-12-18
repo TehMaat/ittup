@@ -14,7 +14,7 @@ Quando TMDB trova il film o la serie, il titolo è il **titolo italiano di TMDB*
 
 Il titolo ricavato dal nome mantiene i caratteri speciali scritti nel nome: `Spider-Man.No.Way.Home.2021` diventa `Spider-Man No Way Home`, `Mission: Impossible - Dead Reckoning (2023)` mantiene i due punti e il trattino.
 
-I tag del nome del file vengono trovati con qualunque combinazione di maiuscole e minuscole, e il titolo li scrive come la lista dei tag di ITTup: `Movie.2020.Repack…` e `Movie.2020.repack…` danno entrambi `REPACK`, `Remux` dà `REMUX`, `Amzn` dà `AMZN`. Alcune sorgenti hanno una grafia fissa: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`.
+I tag del nome del file vengono trovati con qualunque combinazione di maiuscole e minuscole, e il titolo li scrive come la lista dei tag di ITTup: `Movie.2020.Repack…` e `Movie.2020.repack…` danno entrambi `REPACK`, `Remux` dà `REMUX`, `Amzn` dà `AMZN`. Alcune sorgenti hanno una grafia fissa: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`, `DLMux`, `BDMux`, `DVDMux`, `WEB-DLMux`. Una sorgente *Mux si scrive una volta sola ed è il tipo della release: `BDMux`, non `BDMUX REMUX` (solo `VU` e `UNTOUCHED` diventano `VU REMUX`, `UNTOUCHED REMUX`).
 
 ## Pack di stagioni ed episodi
 

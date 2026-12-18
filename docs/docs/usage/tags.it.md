@@ -45,7 +45,8 @@ Il tipo di release, letto dai tag source/remux del nome del file, decide come si
 
 | Tipo di release | Tag | Codec |
 |---|---|---|
-| Untouched | `REMUX`, `BDREMUX`, `BDMUX`, `VU`, `UNTOUCHED`, `DVDMUX`, `FULL DISC` | `AVC` / `HEVC` |
+| Untouched | `REMUX`, `BDREMUX`, `VU`, `UNTOUCHED`, `FULL DISC` | `AVC` / `HEVC` |
+| BDMux | `BDMUX`, `DVDMUX` | `x264` / `x265` con la firma x264/x265 o x264/x265 nel nome, altrimenti `AVC` / `HEVC` |
 | WEB-DL | `WEB-DL`, `WEB`, `WEBDL`, `WEB-DLMUX`, `WEBMUX`, `DLMUX`, `HDTV` | `H.264` / `H.265` |
 | Encode | `ENCODE`, `WEBRIP`, `BDRIP`, `BRRIP`, `DVDRIP`, `UHDRIP`, `FHDRIP`, `WEB-DLRIP` | `x264` / `x265` |
 

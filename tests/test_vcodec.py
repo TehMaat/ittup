@@ -67,6 +67,25 @@ def test_dlmux_is_web_dl():
     assert vcodec("Movie.2020.1080p.DLMux.ITA.ENG.AC3-GRP.mkv", "AVC", writing_library=X264_LIBRARY) == "H.264"
 
 
+@pytest.mark.parametrize("filename, video_format, writing_library, expected", [
+    # The encoded video of a BDMux is no fake REMUX: x264/x265 from the signature or from the name
+    ("Serie.S01E01.1080p.BDMux.ITA.ENG.DD5.1.x264-BlackBit.mkv", "AVC", X264_LIBRARY, "x264"),
+    ("Movie.2020.1080p.BDMux.ITA.ENG.AC3-GRP.mkv", "AVC", X264_LIBRARY, "x264"),
+    ("Movie.2020.2160p.BDMux.ITA.ENG.HEVC-GRP.mkv", "HEVC", X265_LIBRARY, "x265"),
+    ("Movie.2020.1080p.BDMux.ITA.ENG.x264-GRP.mkv", "AVC", "", "x264"),
+    ("Movie.2020.DVDMux.ITA.ENG.x264-GRP.mkv", "AVC", X264_LIBRARY, "x264"),
+    # The video of the disc, with no signature: AVC/HEVC
+    ("Movie.2020.1080p.BDMux.ITA.ENG.AVC-GRP.mkv", "AVC", "", "AVC"),
+    ("Movie.2020.1080p.BDMux.ITA.ENG-GRP.mkv", "AVC", "", "AVC"),
+])
+def test_a_bdmux_is_not_a_remux(warnings, filename, video_format, writing_library, expected):
+    search = search_tags(filename, video_format, writing_library=writing_library)
+    assert search.ordered_title()[1].get("vcodec") == expected
+    assert search.release_type == "mux"
+    assert not search.review_reasons
+    assert not any("fake REMUX" in message for message in warnings)
+
+
 def test_webrip_x265():
     assert vcodec("Movie.2020.1080p.WEBRip.x265-GRP.mkv", "HEVC") == "x265"
 

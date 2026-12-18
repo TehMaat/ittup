@@ -110,7 +110,10 @@ video_family = {
 
 # Release type from the source/remux tags of the file name. Each tag is mapped on its own:
 # DLMUX is in the "remux" category but it is a WEB-DL
-UNTOUCHED_TAGS = {"REMUX", "BDREMUX", "BDMUX", "VU", "UNTOUCHED", "DVDMUX", "FULL DISC"}
+UNTOUCHED_TAGS = {"REMUX", "BDREMUX", "VU", "UNTOUCHED", "FULL DISC"}
+# A BDMux/DVDMux is a type of its own: the audio of the disc muxed with a video that is often an encode, sometimes
+# the video of the disc. The video track tells which
+MUX_TAGS = {"BDMUX", "DVDMUX"}
 WEB_TAGS = {"WEB-DL", "WEB", "WEBDL", "WEB-DLMUX", "WEBDLMUX", "WEB-MUX", "WEBMUX", "DLMUX", "HDTV"}
 # The WEB tags whose video is the stream of the service: HDTV is a capture, often encoded
 WEB_DL_TAGS = WEB_TAGS - {"HDTV"}
@@ -647,15 +650,18 @@ class SearchTags(object):
     @staticmethod
     def detect_release_type(tags: list) -> str | None:
         """
-        Release type from the source/remux tags: 'encode', 'untouched', 'web' or None when uncertain
+        Release type from the source/remux tags: 'encode', 'untouched', 'mux' (BDMux, DVDMux), 'web' or None when
+        uncertain
         (es. BLURAY alone or no tags)
         """
-        tags = {str(tag).upper() for tag in tags}
-        if tags & ENCODE_TAGS:
+        names = {str(tag).upper() for tag in tags}
+        if names & ENCODE_TAGS:
             return "encode"
-        if tags & UNTOUCHED_TAGS:
+        if names & UNTOUCHED_TAGS:
             return "untouched"
-        if tags & WEB_TAGS:
+        if names & MUX_TAGS:
+            return "mux"
+        if names & WEB_TAGS:
             return "web"
         return None
 
@@ -823,6 +829,11 @@ class SearchTags(object):
                     f"<> Warning: possible fake REMUX, the video track was encoded with '{encoder}'")
                 self.add_review_reason(f"possible fake REMUX: video encoded with {encoder}")
             label = "untouched"
+        elif self.release_type == "mux":
+            # Not a REMUX: an encoded video is no fake. x264/x265 when the video was encoded (the signature, or
+            # x264/x265 in the name when the signature was removed), AVC/HEVC when it is the video of the disc
+            encoded = self.encoder_signature(video) or self.name_encode_codec(self.filename)
+            label = "encode" if encoded else "untouched"
         elif self.release_type in ("encode", "web"):
             label = self.release_type
             if self.release_type == "web" and self.web_dl_source():

@@ -1,5 +1,68 @@
 # Changelog
 
+## [1.14.0](https://github.com/TehMaat/ittup/compare/1.13.0...1.14.0) (2026-12-19)
+
+
+### Features
+
+* -fres/--force-resolution and 'altro' for resolutions unknown to the tracker ([f6092fb](https://github.com/TehMaat/ittup/commit/f6092fb0ff63911d2276554decea6b89a3392bf2)), closes [#108](https://github.com/TehMaat/ittup/issues/108)
+* add -rename and -norename to override RENAME_FILES for one run ([#197](https://github.com/TehMaat/ittup/issues/197)) ([3e28452](https://github.com/TehMaat/ittup/commit/3e28452349fd8b3d982d2f84fde6357a5be12c28))
+* add DEFAULT_SOURCE, the source of the files whose name and MediaInfo don't tell it ([ade4a8c](https://github.com/TehMaat/ittup/commit/ade4a8cd92637e3e8a22c096fcf3cb7868aba335))
+* add DEFAULT_SOURCE, the source of the files whose name and MediaInfo don't tell it ([fa6e9dc](https://github.com/TehMaat/ittup/commit/fa6e9dc243bd803da7800ca534903a8777773b1b)), closes [#187](https://github.com/TehMaat/ittup/issues/187)
+* add the Steam system requirements and Italian description to PC games ([5713971](https://github.com/TehMaat/ittup/commit/571397114c7729773b8792e5f0b7cb36e2f9f3f7)), closes [#151](https://github.com/TehMaat/ittup/issues/151)
+* build the game description in sections, with cover and screenshots on the image hosts ([fbd7143](https://github.com/TehMaat/ittup/commit/fbd7143aea55a14b34a62bdd668b5f6c317b6c9d)), closes [#150](https://github.com/TehMaat/ittup/issues/150)
+* flag a WEB-DL encoded with ABR/2-pass and no real VBV cap ([ec9b89c](https://github.com/TehMaat/ittup/commit/ec9b89c108663c7fcd784b476c572a9c192cfa1a)), closes [#168](https://github.com/TehMaat/ittup/issues/168)
+* get every IGDB game field in a single query, filter on game_type, keep one trailer ([b2242c9](https://github.com/TehMaat/ittup/commit/b2242c94510edb9f81c6c243c676f30bef31ba77)), closes [#149](https://github.com/TehMaat/ittup/issues/149)
+* remember the TMDB IDs typed by hand so the same title is not asked again ([3f34eab](https://github.com/TehMaat/ittup/commit/3f34eab17a5049a3e13398ba4718dd3398692370))
+* send a possible fake REMUX to moderation instead of only warning ([2ddea70](https://github.com/TehMaat/ittup/commit/2ddea705691cba6488c0e6d357dfa64162831bec)), closes [#138](https://github.com/TehMaat/ittup/issues/138)
+* send suspicious uploads (fake REMUX, possible WEBRip) to moderation ([e110a69](https://github.com/TehMaat/ittup/commit/e110a699a5f34e02bfe4a1385e6d77cb6f760e62))
+* send the NFO of scene movies and series to the tracker ([00be854](https://github.com/TehMaat/ittup/commit/00be8545b9005024b8f2e94c942482ee4898842e))
+* warn and ask for moderation on a WEB-DL encoded with CRF and no VBV ([6de93bb](https://github.com/TehMaat/ittup/commit/6de93bbb2dd765037d2403b0bd09a6697d6c2a2e)), closes [#137](https://github.com/TehMaat/ittup/issues/137)
+
+
+### Bug Fixes
+
+* don't take a BDMux or DVDMux as a REMUX: the video track decides x264 or AVC ([0f33eed](https://github.com/TehMaat/ittup/commit/0f33eedf6bb7f15b6ec7c4f9771ef7a4a42ca6ef)), closes [#202](https://github.com/TehMaat/ittup/issues/202)
+* don't take HDR tags at the end of the name as the release group ([e0ac8d8](https://github.com/TehMaat/ittup/commit/e0ac8d8ae5e0af2154282abc682718676bd8f15c)), closes [#199](https://github.com/TehMaat/ittup/issues/199)
+* duplicate check counts the size of symlinked files and folders ([69b29ac](https://github.com/TehMaat/ittup/commit/69b29ac9323c17c32da9e3fb549dd2dd32deee2e))
+* duplicate check counts the size of symlinked files and folders ([0091cbe](https://github.com/TehMaat/ittup/commit/0091cbe06b677cf3839b666edc62d9c4861b23ee)), closes [#165](https://github.com/TehMaat/ittup/issues/165)
+* ignore the errors of the subtitle decoders in the corrupted files check ([b00f568](https://github.com/TehMaat/ittup/commit/b00f568fa9ec8f3b188a91d814ecb26af563cc24)), closes [#192](https://github.com/TehMaat/ittup/issues/192)
+* keep the dash before the releaser in the title of a game ([5d6bb92](https://github.com/TehMaat/ittup/commit/5d6bb92922b76156b300a8c134d1fded0392cc17))
+* keep the episode title when RENAME_FILES renames an episode ([762d71a](https://github.com/TehMaat/ittup/commit/762d71aec59106d053c6aa659519cd2c5fe1067d)), closes [#198](https://github.com/TehMaat/ittup/issues/198)
+* keep the full release sign when its words are joined by a different separator ([7aa795e](https://github.com/TehMaat/ittup/commit/7aa795e6f924e1f5e94d5c7bb826e3501c5646ca))
+* keep the year of a date in the file name for the TMDB search ([4a04934](https://github.com/TehMaat/ittup/commit/4a04934c1034f12af7b54c9af4721f681553e80e)), closes [#183](https://github.com/TehMaat/ittup/issues/183)
+* open the tracker cache database only at the first save, not at every duplicate check ([e8bf602](https://github.com/TehMaat/ittup/commit/e8bf60234f999473964b78bde1db5286cc44d4bd))
+* place the frames without timestamp by their packets and re-enable the corrupted files check ([ae35517](https://github.com/TehMaat/ittup/commit/ae35517c191e1d0abab02edf6c720db64f2f015b)), closes [#128](https://github.com/TehMaat/ittup/issues/128)
+* re-enable the corrupted files check without the VC-1 and PGS false positives ([ed71cab](https://github.com/TehMaat/ittup/commit/ed71cabb1c58450fa6a5dbb06dccd48f621b5567))
+* replace the ImgFI image host with OnlyImage (onlyimage.org) ([2e237c2](https://github.com/TehMaat/ittup/commit/2e237c22cb68d2bf65fe282bd6c41cae3a23ef0d)), closes [#143](https://github.com/TehMaat/ittup/issues/143)
+* split a series with a folder for each season in -scan and stop -f on it ([4e02ed0](https://github.com/TehMaat/ittup/commit/4e02ed00a66925265a6cf89128ef22c74854d18b))
+* split a series with a folder for each season in -scan and stop -f on it ([536c600](https://github.com/TehMaat/ittup/commit/536c6007a16db4107ec059ecec96e708ec1d6cea)), closes [#116](https://github.com/TehMaat/ittup/issues/116)
+* tag HLG videos without HDR format as HLG instead of SDR ([297cdea](https://github.com/TehMaat/ittup/commit/297cdea1216e632216fe7d7f6bf73ff298af8202)), closes [#181](https://github.com/TehMaat/ittup/issues/181)
+* upload a .iso without video as a game, with the NFO of its folder ([453df30](https://github.com/TehMaat/ittup/commit/453df30a1f052bc0ca329146b0c19451613b178b)), closes [#170](https://github.com/TehMaat/ittup/issues/170)
+* upload a game without a platform in the name as Windows, not Full Disc ([c7f9efa](https://github.com/TehMaat/ittup/commit/c7f9efa2067be8440f76aa5574acdb89173e6758)), closes [#175](https://github.com/TehMaat/ittup/issues/175)
+* upload an AV1/HandBrake encode without source as WEBRip when its audio is E-AC-3 ([7d17b91](https://github.com/TehMaat/ittup/commit/7d17b91a40e7a9af66666b6ca5e09339621ed8ac))
+* upload an AV1/HandBrake encode without source as WEBRip when its audio is E-AC-3 ([2fc90d3](https://github.com/TehMaat/ittup/commit/2fc90d35b80b88760beee818eb17f64d58300058)), closes [#189](https://github.com/TehMaat/ittup/issues/189)
+* upload as WEB-DL H.264 a video without source and signature with H264 in the name ([768c10d](https://github.com/TehMaat/ittup/commit/768c10dd1411b80286299d2e9d66c48344869088)), closes [#185](https://github.com/TehMaat/ittup/issues/185)
+* use ONLYIMAGE_KEY in the code merged from dev ([f1ae6be](https://github.com/TehMaat/ittup/commit/f1ae6be9c33b36afaa9a88bdad593eb42ad016f6)), closes [#143](https://github.com/TehMaat/ittup/issues/143)
+* use the IGDB result chosen by the user instead of always the first one ([8a89fff](https://github.com/TehMaat/ittup/commit/8a89fffe94087b00f03ea0a1202effc769b4f76c))
+* write BDMux, DLMux and the other *Mux sources once in the title, without REMUX ([141d619](https://github.com/TehMaat/ittup/commit/141d619f3ea04285a5ffe546b7d1795d7e3292e1))
+* write BDMux, DLMux and the other *Mux sources once in the title, without REMUX ([1e59e2a](https://github.com/TehMaat/ittup/commit/1e59e2a866a398f95cb61b9f4305c61ef1008213)), closes [#202](https://github.com/TehMaat/ittup/issues/202)
+* write BluRay and x264/x265 for an encode without source ([9caff15](https://github.com/TehMaat/ittup/commit/9caff1508c0b4f679e11540422ba0a6b8a43e897)), closes [#141](https://github.com/TehMaat/ittup/issues/141) [#144](https://github.com/TehMaat/ittup/issues/144)
+* write DLMux in the title instead of DLMUX ([78b3b7d](https://github.com/TehMaat/ittup/commit/78b3b7d53d16f859108574af7a03849d2918cb2a))
+* write DLMux in the title instead of DLMUX ([e3e8c48](https://github.com/TehMaat/ittup/commit/e3e8c48ef41324312f1d85a9d5ce7f6c1e70a4e2))
+* write the tags of the file name in the title as the tags list does ([f771140](https://github.com/TehMaat/ittup/commit/f7711407136d885129c671fbc1e3487df5b8a59b)), closes [#177](https://github.com/TehMaat/ittup/issues/177)
+* write x264/x265 from the file name for a BluRay with no encoder signature ([eea1faf](https://github.com/TehMaat/ittup/commit/eea1faf5c2d10a95aa06d00914816a94f3612c53))
+* write x264/x265 from the file name for a BluRay with no encoder signature ([8f517fd](https://github.com/TehMaat/ittup/commit/8f517fd376a39e22b28b193763bade7026cf278f))
+
+
+### Documentation
+
+* describe the ABR/2-pass check of a possible WEBRip ([5dbd7ff](https://github.com/TehMaat/ittup/commit/5dbd7ff7aeb61e2d68d528184e194b9a187f2261)), closes [#168](https://github.com/TehMaat/ittup/issues/168)
+* explain how -f and -scan handle a series with a folder for each season ([b8d3c6b](https://github.com/TehMaat/ittup/commit/b8d3c6be79f382300fbf4726d4777ab5aed399e8)), closes [#116](https://github.com/TehMaat/ittup/issues/116)
+* list the spelling of the *Mux sources in the title ([8612180](https://github.com/TehMaat/ittup/commit/86121802ef3827688229b7f030f0ba7068d2d07a)), closes [#202](https://github.com/TehMaat/ittup/issues/202)
+* say that the title writes the tags as tags_list.json does ([2607748](https://github.com/TehMaat/ittup/commit/2607748ff06fd94c3494b10dc6a20c810aa3ac25))
+* say which type a game without a platform in the name gets ([5198046](https://github.com/TehMaat/ittup/commit/51980467755709115bdd899991d38bf6ad2247ed))
+
 ## [1.13.0](https://github.com/TehMaat/ittup/compare/1.12.1...1.13.0) (2026-11-11)
 
 

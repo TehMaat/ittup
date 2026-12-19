@@ -71,6 +71,7 @@ The log shows how many torrents it checked (`Duplicate check: N torrents on the 
 "PREFERRED_LANG": "all",
 "ANON": "False",
 "PERSONAL_RELEASE": "False",
+"AUTO_MODERATION": "True",
 "RELEASER_SIGN": "",
 "TORRENT_COMMENT": "no_comment",
 ```
@@ -80,6 +81,7 @@ The log shows how many torrents it checked (`Duplicate check: N torrents on the 
 | `PREFERRED_LANG` | Preferred language code (ISO 3166, e.g. `it`) or `all`: the bot warns when the audio doesn't match |
 | `ANON` | **Anonymous** upload: your username doesn't appear on the torrent page |
 | `PERSONAL_RELEASE` | Marks every upload as a personal release (same as the `-personal` flag) |
+| `AUTO_MODERATION` | `True` (default) = a file that may not be what its name says (a possible fake REMUX or WEBRip) is uploaded and sent to the staff's moderation, see [Upload](../usage/upload.md#moderation). `False` = only a warning in the log |
 | `RELEASER_SIGN` | Your releaser signature, appended to the title (max 20 characters; see [Tags and titles](../usage/tags.md)) |
 | `TORRENT_COMMENT` | Comment embedded in the `.torrent` file |
 
@@ -100,7 +102,9 @@ The **order** in which tags build the torrent title, for movies and TV shows. Yo
 
 With `True` the bot **renames the original files on disk** as the title shown on the tracker, with dots instead of spaces, before creating the torrent: `movie.2021.1080p.web-dl.mkv` becomes `Spider-Man.No.Way.Home.2021.1080p.WEB-DL.DD+.5.1.ITA.ENG.H.264.mkv`. It works with `-u`, `-f`, `-scan` and `-watcher`, for movies and TV shows.
 
-For a folder, the folder takes the title; the video file of a movie folder takes it too, and in a season pack each episode takes the title with its own `SxxExx`. A folder with more movies keeps the file names. Characters that are not valid in a file name (`:` `?` `*`…) are removed.
+To decide upload by upload, leave `False` and add **`-rename`** when a file needs it (e.g. a file named only `Movie (2021)`); with `True`, **`-norename`** skips the rename in one run (e.g. a file already seeded elsewhere). The flag wins over the setting, for every file of the run.
+
+For a folder, the folder takes the title; the video file of a movie folder takes it too, and in a season pack each episode takes the title with its own `SxxExx`. An episode keeps its episode title after the `SxxExx`: `Show S02E07 The Beginning 1080p HEVC.mkv` becomes `Show.S02E07.The.Beginning.1080p.WEB-DL…H.265.mkv`. A folder with more movies keeps the file names. Characters that are not valid in a file name (`:` `?` `*`…) are removed.
 
 Before renaming, the bot **checks the current name** against what it should say (from the title and MediaInfo):
 
@@ -122,6 +126,21 @@ Renamed 'movie.2021.1080p.ddp5.1.h.264-grp.mkv' -> 'movie.2021.1080p.WEB-DL.ddp5
 !!! warning "Files seeded elsewhere"
     A renamed file is no longer found by the clients that were already seeding it with its old name.
 
+## Default source
+
+```json
+"DEFAULT_SOURCE": "",
+```
+
+The source of the files whose name and MediaInfo don't tell it, e.g. `"WEB-DL"` on a seedbox that downloads only WEB-DL. Empty (the default), the bot guesses it from the codec written in the name, as described in [Source from MediaInfo](../usage/tags.md#source-from-mediainfo).
+
+- The value is a source tag of the tags list, in any case: `WEB-DL`, `WEBRip`, `BluRay`, `HDTV`… The title writes it as the tags list does (`web-dl` and `WEB` become `WEB-DL`). Any other value stops the bot with `Please Fix 'DEFAULT_SOURCE'`.
+- It is used **only** when neither the name nor MediaInfo tell the source: `WEBRip` in the name, a release name in the metadata or `Original source medium: Blu-ray` always win. When it is used, it wins over the guess from the codec (`x264` in the name is no longer taken as a `BluRay` encode).
+- The title, the tracker type and [`RENAME_FILES`](#rename-the-files-as-the-title) take the same source: `movie.2021.1080p.ddp5.1.x264-grp.mkv` gets the title `... 1080p WEB-DL ... H.264` and, with `RENAME_FILES`, the name `movie.2021.1080p.WEB-DL.ddp5.1.x264-grp.mkv`.
+- A video encoded at home (x264/x265 with CRF and no VBV) with `DEFAULT_SOURCE` `WEB-DL` still gets the warning `possible WEBRip` and the upload asks for moderation.
+
+The log shows it: `Source not in the file name nor in MediaInfo: 'WEB-DL' from DEFAULT_SOURCE`.
+
 ## Corrupted files
 
 ```json
@@ -132,6 +151,8 @@ Renamed 'movie.2021.1080p.ddp5.1.h.264-grp.mkv' -> 'movie.2021.1080p.WEB-DL.ddp5
 ```
 
 Before the upload, `ffprobe` reads every video file (the file, or each video of a folder) and decodes a few frames at the start, middle and end of the range from `CHECK_CORRUPTED_START` to `CHECK_CORRUPTED_END` percent of the duration (10% and 90% by default). A file that can't be read, has damaged data or is truncated (e.g. a download that didn't finish) is not uploaded: the error is shown and the bot moves on to the next one. It takes less than a second per file. Set it to `False` to skip the check.
+
+Only the video counts: the errors of the subtitle decoders (e.g. `Invalid palette id 0` of a Blu-ray PGS track) don't make the file corrupted, and a frame without timestamp after the seek (e.g. VC-1 in MKV) is placed by the timestamp of its packets.
 
 The check needs ffprobe 5.1 or newer: ffprobe 4.4 (e.g. Ubuntu 22.04) decodes only the first of the frames, so every file would look truncated. With an older ffprobe the bot stops with `[FFMPEG-ffprobe too old]`.
 
@@ -179,7 +200,7 @@ Folder where the bot archives the generated `.torrent` files, inside the `ITT` s
 |---|---|
 | `YOUTUBE_PREF_LANG` | Country/language code (ISO 3166, e.g. `IT`) used to search trailers on YouTube |
 | `SKIP_YOUTUBE` | Skips the YouTube trailer search entirely |
-| `SKIP_TMDB` | Skips the TMDB lookup (not recommended for videos) |
+| `SKIP_TMDB` | Doesn't ask for the TMDB ID of a title TMDB doesn't find (not recommended for videos); the IDs typed in previous uploads are still used ([Titles not found on TMDB](../usage/upload.md#titles-not-found-on-tmdb)) |
 
 ## FAST_LOAD
 

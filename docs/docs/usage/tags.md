@@ -4,7 +4,7 @@ The torrent title is made of the **media title** plus a set of **tags** derived 
 
 Available tags: `version`, `resolution`, `uhd`, `platform`, `source`, `remux`, `multi`, `acodec`, `channels`, `flag`, `subtitle`, `vcodec`, `hdr`.
 
-`video_encoder` is still accepted in `TAGS_POSITION_*` and in `ban_list.json` so existing configurations keep working, but it no longer adds anything: the encoder is part of `vcodec`.
+`video_encoder` is still accepted in `TAGS_POSITION_*` so existing configurations keep working, but it no longer adds anything: the encoder is part of `vcodec`. To leave a tag out of the title, remove it from `TAGS_POSITION_MOVIE` / `TAGS_POSITION_SERIE`.
 
 ## How the title is built
 
@@ -13,6 +13,8 @@ For every movie and TV show the bot **builds the title from scratch** using the 
 When TMDB finds the movie or TV show, the title is the **Italian title from TMDB**, with its punctuation (`Spider-Man: No Way Home`), also when the file name is in English. Without an Italian translation, or when the TMDB search is skipped, the title comes from the name.
 
 The title from the name keeps the special characters written in it: `Spider-Man.No.Way.Home.2021` gives `Spider-Man No Way Home`, `Mission: Impossible - Dead Reckoning (2023)` keeps the colon and the dash.
+
+The tags of the file name are found whatever their case, and the title writes them as the tags list of ITTup does: `Movie.2020.Repack…` and `Movie.2020.repack…` both give `REPACK`, `Remux` gives `REMUX`, `Amzn` gives `AMZN`. A few sources have a fixed spelling: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`, `DLMux`, `BDMux`, `DVDMux`, `WEB-DLMux`. A *Mux source is written once and is the type of the release: `BDMux`, not `BDMUX REMUX` (only `VU` and `UNTOUCHED` become `VU REMUX`, `UNTOUCHED REMUX`).
 
 ## Season and episode packs
 
@@ -43,11 +45,12 @@ The release type, read from the source/remux tags of the file name, decides how 
 
 | Release type | Tags | Codec |
 |---|---|---|
-| Untouched | `REMUX`, `BDREMUX`, `BDMUX`, `VU`, `UNTOUCHED`, `DVDMUX`, `FULL DISC` | `AVC` / `HEVC` |
+| Untouched | `REMUX`, `BDREMUX`, `VU`, `UNTOUCHED`, `FULL DISC` | `AVC` / `HEVC` |
+| BDMux | `BDMUX`, `DVDMUX` | `x264` / `x265` with the x264/x265 signature or x264/x265 in the name, `AVC` / `HEVC` otherwise |
 | WEB-DL | `WEB-DL`, `WEB`, `WEBDL`, `WEB-DLMUX`, `WEBMUX`, `DLMUX`, `HDTV` | `H.264` / `H.265` |
 | Encode | `ENCODE`, `WEBRIP`, `BDRIP`, `BRRIP`, `DVDRIP`, `UHDRIP`, `FHDRIP`, `WEB-DLRIP` | `x264` / `x265` |
 
-With `BLURAY` alone, or no release type in the name, the bot looks at the encoder written by MediaInfo: `x264` / `x265` if it finds the x264/x265 signature, `H.264` / `H.265` otherwise. On an untouched release the x264/x265 signature only shows a "possible fake REMUX" warning. Other codecs (AV1, VP9, VC-1, MPEG-2, XviD…) are written as they are.
+With `BLURAY` alone, or no release type in the name, the bot looks at the encoder written by MediaInfo: `x264` / `x265` if it finds the x264/x265 signature, `H.264` / `H.265` otherwise. On an untouched release the x264/x265 signature doesn't change the title: it shows a "possible fake REMUX" warning and sends the upload to [moderation](upload.md#moderation). On a WEB-DL (or DLMux, WEBMux) the bot reads the encoding settings: x264/x265 with CRF and no VBV limit, or with ABR/2-pass and no VBV limit or a limit more than 4 times the average bitrate, means the video was encoded again, since a streaming service always caps the bitrate close to the average. The title doesn't change, a "possible WEBRip" warning is shown and the upload goes to moderation. The x264 signature alone is fine: some services encode with x264. Other codecs (AV1, VP9, VC-1, MPEG-2, XviD…) are written as they are.
 
 ## Source and tracker type
 
@@ -55,7 +58,7 @@ The source written in the name (`WEB-DL`, `WEBRip`, `REMUX`, `DLMux`…) also de
 
 The source can be between dots, underscores, dashes or brackets (`Movie_2020_BDRip_1080p`, `Movie.2020.(WEB-DL).1080p`). With no year or season in the name, it is also read before the resolution (`Movie_BDRip_1080p`), but only the sources that can't be a word of the title: `Charlotte's Web 1080p` is not a WEB-DL.
 
-Streaming platform rips are split into platform and source: `NFRip` becomes `NF WEBRip` (for every platform in `tags_list.json`, e.g. `AMZNRip` → `AMZN WEBRip`).
+Streaming platform rips are split into platform and source: `NFRip` becomes `NF WEBRip` (for every streaming platform the bot knows, e.g. `AMZNRip` → `AMZN WEBRip`).
 
 ### Source from MediaInfo
 
@@ -64,7 +67,19 @@ When the file name has no source, the bot tries to read it from MediaInfo and wr
 - the release name many files keep in their metadata title (e.g. `Movie.2020.1080p.WEB-DL.H.264-GRP` → `WEB-DL`). A plain title, with no year, season or resolution, is ignored
 - the disc the video was ripped from (`Original source medium`, written by MakeMKV and similar tools): `Blu-ray` with the video track copied as it is becomes `BluRay REMUX`, re-encoded with x264/x265 `BluRay`; a re-encoded DVD becomes `DVDRip`
 
-When MediaInfo doesn't tell the source, the title stays without it. The log shows `Source not in the file name: '...' from MediaInfo`.
+When MediaInfo doesn't tell the source either and [`DEFAULT_SOURCE`](../config/options.md#default-source) is set (e.g. `WEB-DL` on a seedbox of WEB-DL), the title and the tracker type take that source, whatever codec the name writes: `WEB-DL H.264` and the WEB-DL type. A WEB-DL encoded at home is still reported as a possible WEBRip.
+
+Without `DEFAULT_SOURCE`, when MediaInfo doesn't tell the source either, an H.264/H.265 video follows how the releaser wrote the codec in the name:
+
+- `H264`, `H.264`, `H265` or `H.265`, with no x264/x265 signature in the video track: the stream of a service, `WEB-DL H.264` / `WEB-DL H.265` and the WEB-DL type
+- `x264`, `x265`, `AVC` or `HEVC`, or the x264/x265 signature in the video track (whatever the name says): an encode, `BluRay x264` / `BluRay x265` and the Encode type
+- no codec in the name and no signature: the title stays without source (`H.264` / `H.265`)
+
+An AV1 or VP9 video, or a video encoded with HandBrake, SVT-AV1, libaom, rav1e or libvpx (`Writing application` of the file or `Writing library` of the video track), is always an encode: HandBrake re-encodes the video, and these codecs are the ones of the encodes made at home. With the H.264 of HandBrake, `H264` in the name doesn't make it a WEB-DL.
+
+An encode with an E-AC-3 audio track (Dolby Digital Plus, also Atmos) is a `WEBRip` and gets the WEBRip type: E-AC-3 is the audio of the streaming services, almost never the main audio of a Blu-ray (`A casa tutti bene (2018) 1080p AV1 EAC3 ITA` encoded with HandBrake → `WEBRip AV1`). Without E-AC-3 the encode stays `BluRay` with the Encode type (`BluRay x264`, `BluRay AV1`).
+
+The log shows where the source comes from (`Source not in the file name: '...' from MediaInfo`, `... from DEFAULT_SOURCE`, or `Source not in the file name nor in MediaInfo: '...'` with the reason).
 
 ## Audio codec
 
@@ -72,42 +87,30 @@ The title keeps at most two audio codecs: the **best ITA codec** and the **best 
 
 The languages follow the codecs: with one or two audio languages they are all written, `ITA` first (e.g. `DD+ 5.1 ITA ENG`, `DD 5.1 DTS-HD MA 5.1 ITA JPN`). With three or more languages only `ITA` and `ENG` are written, or only the one of the two in the file, and the other languages become the `multi` tag (`MULTI`), e.g. `MULTI DD 5.1 DD+ 5.1 ITA ENG`; a file with neither Italian nor English gets the flag of its first language.
 
-## The three customization files
+## Release group
 
-They live in the configuration folder (`ittup_config`) and are created on first run with default values. They are plain JSON, editable with any text editor.
+The title ends with the release group, read from the end of the file or folder name after a `-`, a `.`, a space or in `[ ]`:
 
-### `tags_list.json` — custom tags
+| Name | Release group |
+|---|---|
+| `Movie.2024.1080p.WEB-DL.DDP5.1.H.264-NAHOM.mkv` | `-NAHOM` |
+| `Movie.2025.1080p.VU.REMUX.TrueHD.ITA.ENG.AVC.LFi.mkv` | `-LFi` |
+| `Show.S01E03.1080p.WEB-DL.E-AC3.ITA.KOR.SUBS.H.264.S-K.mkv` | `-S-K` |
+| `Movie (2022) iTA-ENG.Bluray.1080p.x264-Dr4gon MIRCrew.mkv` | `-Dr4gon MIRCrew` |
+| `Movie.2024.1080p.BluRay.x264.AC3.ITA-ENG.mkv` | none: `ENG` is a language |
+| `Spider-Man.2002.1080p.BluRay.x264.mkv` | none: `Spider` is part of the title |
 
-Maps **word → tag type**: it teaches the bot to recognize words in file names and classify them.
+A language (`ITA`, `ENG`…) or `MULTI`, `DUAL`, `SUB`, `SUBS` at the end of the name is never a release group.
 
-```json
-{
-    "REMUX": "remux",
-    "WEB-DL": "source",
-    "AMZN": "platform"
-}
-```
+To choose it yourself:
 
-Used when building the title: when the word appears in the file name, the value lands in the right tag of the title. You can add your own entries (e.g. release group names or unusual sources).
+- `-tag NAME` for one upload: `ittup -u "<file>" -tag NAHOM`
+- `RELEASER_SIGN` in `ittup.json` for every upload ([Advanced options](../config/options.md#language-anonymity-and-signature)), max 20 characters, special characters stripped
 
-!!! warning "Required file"
-    If `tags_list.json` is missing, the bot reports it at startup.
+`-tag` wins over `RELEASER_SIGN`, and both win over the name.
 
-### `ban_list.json` — tags to exclude from the autobuild
-
-Excludes entire **tag types** from the title rebuild: a tag listed here never ends up in the title built by the bot. Keys are the tag names (the same ones used in `TAGS_POSITION_*`); the value is just a placeholder.
-
-Example — never include the video codec in the title:
-
-```json
-{
-    "vcodec": "banned"
-}
-```
-
-### `sign_list.json` — releaser signatures
-
-List of signatures recognized as **release groups**. Together with `RELEASER_SIGN` ([Advanced options](../config/options.md#language-anonymity-and-signature)) it manages the signature at the end of the title (max 20 characters, special characters stripped).
+!!! note "`tags_list.json`, `sign_list.json`, `ban_list.json`"
+    Up to 1.x the bot copied these three lists into `ittup_config`. Since 2.0 the tags and the release groups come with ITTup and are updated with it: the files are no longer read, and the bot says so at startup while they are still there. You can delete them. What `ban_list.json` did (leave a tag out of the title) is done by `TAGS_POSITION_*`.
 
 ## Manual title
 

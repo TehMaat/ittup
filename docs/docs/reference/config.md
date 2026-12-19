@@ -15,7 +15,7 @@ Every key of `ittup.json`, section by section. "Default" is the value in the fil
 | `FREE_IMAGE_KEY` | string | `no_key` | at least one host | FreeImage key |
 | `LENSDUMP_KEY` | string | `no_key` | at least one host | LensDump key |
 | `PTSCREENS_KEY` | string | `no_key` | at least one host | PtScreens key |
-| `IMGFI_KEY` | string | `no_key` | at least one host | ImgFI key |
+| `ONLYIMAGE_KEY` | string | `no_key` | at least one host | OnlyImage key (`IMGFI_KEY` is converted automatically) |
 | `PASSIMA_KEY` | string | `no_key` | at least one host | PassIMA key |
 | `IMARIDE_KEY` | string | `no_key` | at least one host | ImaRide key |
 | `YOUTUBE_KEY` | string | `no_key` | no | YouTube Data API key (trailers) |
@@ -54,7 +54,7 @@ Every key of `ittup.json`, section by section. "Default" is the value in the fil
 | `LENSDUMP_PRIORITY` | number | `1` | LensDump priority |
 | `FREE_IMAGE_PRIORITY` | number | `2` | FreeImage priority |
 | `IMGBB_PRIORITY` | number | `3` | ImgBB priority |
-| `IMGFI_PRIORITY` | number | `4` | ImgFI priority |
+| `ONLYIMAGE_PRIORITY` | number | `4` | OnlyImage priority (`IMGFI_PRIORITY` is converted automatically) |
 | `PASSIMA_PRIORITY` | number | `5` | PassIMA priority |
 | `IMARIDE_PRIORITY` | number | `6` | ImaRide priority |
 | `NUMBER_OF_SCREENSHOTS` | number | `4` | Screenshots extracted from the video (2–10) |
@@ -87,7 +87,9 @@ Every key of `ittup.json`, section by section. "Default" is the value in the fil
 | `CACHE_DBONLINE` | boolean | `False` | Disk cache of the online lookups (TMDB/IMDB/TVDB/IGDB IDs) |
 | `TMDB_DEBUG` | boolean | `False` | Logs TMDB title-matching scores (extra HTTP requests) |
 | `PERSONAL_RELEASE` | boolean | `False` | Personal release on every upload |
-| `RENAME_FILES` | boolean | `False` | Renames the original files as the tracker title before the upload |
+| `AUTO_MODERATION` | boolean | `True` | Sends a possible fake REMUX or WEBRip to the staff's moderation |
+| `RENAME_FILES` | boolean | `False` | Renames the original files as the tracker title before the upload (`-rename` / `-norename` override it for one run) |
+| `DEFAULT_SOURCE` | string | `""` | Source of the files whose name and MediaInfo don't tell it (e.g. `WEB-DL`), for the title, the type and `RENAME_FILES` |
 | `CHECK_CORRUPTED` | boolean | `True` | Skips the corrupted video files, checked with ffprobe (5.1 or newer) before the upload |
 | `CHECK_CORRUPTED_START` | number | `10` | Start of the checked range, in percent of the duration |
 | `CHECK_CORRUPTED_END` | number | `90` | End of the checked range, in percent of the duration |

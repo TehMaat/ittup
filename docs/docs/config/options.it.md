@@ -71,6 +71,7 @@ Nel log trovi quanti torrent ha controllato (`Duplicate check: N torrents on the
 "PREFERRED_LANG": "all",
 "ANON": "False",
 "PERSONAL_RELEASE": "False",
+"AUTO_MODERATION": "True",
 "RELEASER_SIGN": "",
 "TORRENT_COMMENT": "no_comment",
 ```
@@ -80,6 +81,7 @@ Nel log trovi quanti torrent ha controllato (`Duplicate check: N torrents on the
 | `PREFERRED_LANG` | Codice lingua preferita (ISO 3166, es. `it`) o `all`: il bot avvisa se l'audio non corrisponde |
 | `ANON` | Upload **anonimo**: il tuo username non compare sulla pagina del torrent |
 | `PERSONAL_RELEASE` | Marca ogni upload come personal release (equivale al flag `-personal`) |
+| `AUTO_MODERATION` | `True` (default) = un file che potrebbe non essere quello che dice il nome (un possibile falso REMUX o WEBRip) viene caricato e mandato in moderazione allo staff, vedi [Upload](../usage/upload.md#moderazione). `False` = solo un avviso nel log |
 | `RELEASER_SIGN` | La tua firma da releaser, aggiunta al titolo (max 20 caratteri; vedi [Tag e titoli](../usage/tags.md)) |
 | `TORRENT_COMMENT` | Commento inserito nel file `.torrent` |
 
@@ -100,7 +102,9 @@ L'**ordine** con cui i tag compongono il titolo del torrent, per film e serie. P
 
 Con `True` il bot **rinomina su disco i file originali** come il titolo mostrato sul tracker, con i punti al posto degli spazi, prima di creare il torrent: `film.2021.1080p.web-dl.mkv` diventa `Spider-Man.No.Way.Home.2021.1080p.WEB-DL.DD+.5.1.ITA.ENG.H.264.mkv`. Vale per `-u`, `-f`, `-scan` e `-watcher`, per film e serie.
 
-Per una cartella, la cartella prende il titolo; lo prende anche il file video di una cartella con un film, e in un pack di stagione ogni episodio prende il titolo con il suo `SxxExx`. Una cartella con più film mantiene i nomi dei file. I caratteri non validi nel nome di un file (`:` `?` `*`…) vengono tolti.
+Per decidere upload per upload, lascia `False` e aggiungi **`-rename`** quando un file ne ha bisogno (es. un file che si chiama solo `Film (2021)`); con `True`, **`-norename`** salta la rinomina in una run (es. un file già in seed altrove). Il flag vale più dell'impostazione, per tutti i file della run.
+
+Per una cartella, la cartella prende il titolo; lo prende anche il file video di una cartella con un film, e in un pack di stagione ogni episodio prende il titolo con il suo `SxxExx`. Un episodio mantiene il suo titolo dopo `SxxExx`: `Serie S02E07 Che il gioco abbia inizio 1080p HEVC.mkv` diventa `Serie.S02E07.Che.il.gioco.abbia.inizio.1080p.WEB-DL…H.265.mkv`. Una cartella con più film mantiene i nomi dei file. I caratteri non validi nel nome di un file (`:` `?` `*`…) vengono tolti.
 
 Prima di rinominare, il bot **controlla il nome attuale** con quello che dovrebbe dire (dal titolo e dal MediaInfo):
 
@@ -122,6 +126,21 @@ Renamed 'film.2021.1080p.ddp5.1.h.264-grp.mkv' -> 'film.2021.1080p.WEB-DL.ddp5.1
 !!! warning "File in seed altrove"
     Un file rinominato non viene più trovato dai client che lo stavano già seedando con il vecchio nome.
 
+## Sorgente di riserva
+
+```json
+"DEFAULT_SOURCE": "",
+```
+
+La sorgente dei file di cui né il nome né il MediaInfo dicono la sorgente, es. `"WEB-DL"` su una seedbox che scarica solo WEB-DL. Vuota (il default), il bot la deduce dal codec scritto nel nome, come descritto in [Sorgente dal MediaInfo](../usage/tags.md#sorgente-dal-mediainfo).
+
+- Il valore è un tag di tipo sorgente della lista dei tag, maiuscolo o minuscolo: `WEB-DL`, `WEBRip`, `BluRay`, `HDTV`… Il titolo lo scrive come la lista dei tag (`web-dl` e `WEB` diventano `WEB-DL`). Qualsiasi altro valore ferma il bot con `Please Fix 'DEFAULT_SOURCE'`.
+- Si usa **solo** quando né il nome né il MediaInfo dicono la sorgente: `WEBRip` nel nome, il nome di una release nei metadati o `Original source medium: Blu-ray` vincono sempre. Quando si usa, prevale sulla deduzione dal codec (`x264` nel nome non viene più preso come un encode `BluRay`).
+- Il titolo, il tipo del tracker e [`RENAME_FILES`](#rinomina-i-file-come-il-titolo) prendono la stessa sorgente: `film.2021.1080p.ddp5.1.x264-grp.mkv` ha il titolo `... 1080p WEB-DL ... H.264` e, con `RENAME_FILES`, il nome `film.2021.1080p.WEB-DL.ddp5.1.x264-grp.mkv`.
+- Un video ricodificato in casa (x264/x265 con CRF e senza VBV) con `DEFAULT_SOURCE` `WEB-DL` riceve comunque l'avviso `possible WEBRip` e l'upload chiede la moderazione.
+
+Il log lo dice: `Source not in the file name nor in MediaInfo: 'WEB-DL' from DEFAULT_SOURCE`.
+
 ## File corrotti
 
 ```json
@@ -132,6 +151,8 @@ Renamed 'film.2021.1080p.ddp5.1.h.264-grp.mkv' -> 'film.2021.1080p.WEB-DL.ddp5.1
 ```
 
 Prima dell'upload `ffprobe` legge ogni file video (il file, o ogni video di una cartella) e decodifica alcuni frame all'inizio, a metà e alla fine dell'intervallo che va da `CHECK_CORRUPTED_START` a `CHECK_CORRUPTED_END` per cento della durata (10% e 90% di default). Un file illeggibile, con dati danneggiati o troncato (per esempio un download non finito) non viene caricato: il bot mostra l'errore e passa al successivo. Serve meno di un secondo per file. Impostalo a `False` per saltare il controllo.
+
+Conta solo il video: gli errori dei decoder dei sottotitoli (per esempio `Invalid palette id 0` di una traccia PGS di un Blu-ray) non rendono il file corrotto, e un frame senza timestamp dopo il seek (per esempio VC-1 in MKV) viene collocato con il timestamp dei suoi pacchetti.
 
 Il controllo richiede ffprobe 5.1 o successivo: ffprobe 4.4 (es. Ubuntu 22.04) decodifica solo i primi frame, quindi ogni file risulterebbe troncato. Con un ffprobe più vecchio il bot si ferma con `[FFMPEG-ffprobe too old]`.
 
@@ -179,7 +200,7 @@ Cartella dove il bot archivia i `.torrent` generati, dentro la sottocartella `IT
 |---|---|
 | `YOUTUBE_PREF_LANG` | Codice paese/lingua (ISO 3166, es. `IT`) usato per cercare i trailer su YouTube |
 | `SKIP_YOUTUBE` | Salta del tutto la ricerca trailer su YouTube |
-| `SKIP_TMDB` | Salta l'interrogazione di TMDB (sconsigliato per i video) |
+| `SKIP_TMDB` | Non chiede l'ID TMDB di un titolo che TMDB non trova (sconsigliato per i video); gli ID inseriti nei caricamenti precedenti vengono usati comunque ([Titoli non trovati su TMDB](../usage/upload.md#titoli-non-trovati-su-tmdb)) |
 
 ## FAST_LOAD
 

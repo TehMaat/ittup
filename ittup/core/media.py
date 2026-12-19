@@ -29,6 +29,9 @@ INTERLACED_RESOLUTIONS = {"1080p": "1080i", "576p": "576i", "480p": "480i"}
 # MediaInfo 'Scan type' of an interlaced video (MBAFF/PAFF: interlaced H.264). 'Mixed' is progressive
 INTERLACED_SCAN_TYPES = {"interlaced", "mbaff", "paff"}
 
+# Disc image of a game: without a video track it is not a movie or a series (#170)
+ISO_EXTENSION = ".iso"
+
 
 class Media:
     def __init__(self, folder: str, subfolder: str):
@@ -68,7 +71,7 @@ class Media:
         self._torrent_pack: bool = False
         self._pack: str | None = None
         self._doc_description: str | None = None
-        self._game_nfo: str | None = None
+        self._nfo: str | None = None
         self._tmdb_id: int | None = None
         self._imdb_id: int | None = None
         self._tvdb_id: int | None = None
@@ -78,6 +81,8 @@ class Media:
         self.mediainfo_source: str | None = None
         # What the file names should say according to the title and MediaInfo (RENAME_FILES)
         self.title_info = None
+        # Why the file may not be what its name says (es. a fake REMUX): the upload asks for moderation
+        self.review_reasons: list[str] = []
 
     def move_to(self, path: str) -> None:
         """
@@ -109,6 +114,9 @@ class Media:
         self.torrent_name = os.path.basename(path)
 
         if is_folder:
+            # The NFO is in the renamed folder now
+            if self.nfo:
+                self.nfo = os.path.join(path, os.path.basename(self.nfo))
             file = os.path.basename(old_file_name)
             self.file_name = os.path.join(path, renamed_files.get(file, file))
             meta = [{**item, "path": [renamed_files.get(item["path"][0], item["path"][0])]}
@@ -144,12 +152,13 @@ class Media:
         return self._platform_list
 
     @property
-    def game_nfo(self) -> str:
-        return self._game_nfo
+    def nfo(self) -> str | None:
+        """Path of the NFO of the release, sent to the tracker with the torrent"""
+        return self._nfo
 
-    @game_nfo.setter
-    def game_nfo(self, value):
-        self._game_nfo = value
+    @nfo.setter
+    def nfo(self, value):
+        self._nfo = value
 
     @property
     def game_title(self):
@@ -340,6 +349,11 @@ class Media:
         if self._category:
             return self._category
 
+        # An ISO without video is a game, whatever the crew or the platform in the name (#170)
+        if self.iso_without_video(self.torrent_path):
+            self._category = System.category_list.get(System.GAME)
+            return self._category
+
         # Check for ext file
         if ManageTitles.media_docu_type(self.title):
             self._category = System.category_list.get(System.DOCUMENTARY)
@@ -359,6 +373,24 @@ class Media:
     @category.setter
     def category(self, value):
         self._category = value
+
+    @staticmethod
+    def iso_without_video(path: str) -> bool:
+        """
+        True for a .iso file without a video track, or for a folder with no video file and a .iso without
+        a video track (the release of a game). A .iso with a video track (es. a DVD) is not a game
+        """
+        if os.path.isfile(path):
+            images = [path] if path.lower().endswith(ISO_EXTENSION) else []
+        elif os.path.isdir(path):
+            files = os.listdir(path)
+            if any(ManageTitles.filter_ext(file) for file in files):
+                return False
+            images = [os.path.join(path, file) for file in sorted(files, key=System.natural_key)
+                      if file.lower().endswith(ISO_EXTENSION) and os.path.isfile(os.path.join(path, file))]
+        else:
+            return False
+        return bool(images) and not any(MediaFile(image).video_track for image in images)
 
     @property
     def mediafile(self):
@@ -395,7 +427,10 @@ class Media:
             try:
                 width = int(self.mediafile.video_width)
             except ValueError:
-                print(f"{self.file_name} Video width unknown or file corrupted")
+                # A disc image or a file that is not a video: MediaInfo has no video track (#170)
+                custom_console.bot_error_log(
+                    f"'{self.file_name}' has no video track: it can't be uploaded as a movie or a series. "
+                    "If it is a game, use -force game")
                 exit()
             if self.mediafile.video_width:
                 try:
@@ -425,6 +460,11 @@ class Media:
                 self._resolution = System.NO_RESOLUTION
 
         return self._resolution
+
+    @resolution.setter
+    def resolution(self, value: str):
+        """The resolution chosen by the user (-fres) instead of the one read from MediaInfo"""
+        self._resolution = value
 
     @staticmethod
     def _crew(filename: str) -> list[str]:

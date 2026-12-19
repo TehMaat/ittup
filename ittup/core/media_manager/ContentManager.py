@@ -8,6 +8,7 @@ from ittup.common.rename import rename_invalid
 from ittup.common.utility import ManageTitles, System
 from ittup.core.automode import Auto
 from ittup.core.media import Media
+from ittup.view import custom_console
 
 # {tmdb-603}, [tmdbid-603], [tmdbid=603], (tmdb-603), tmdb 603, {imdb-tt0133093}..
 ID_PATTERN = re.compile(r"[\[{(]?(?<![a-z0-9])(imdb|tmdb|tvdb|igdb)(?:id)?\s*[-=:\s]\s*(tt)?(\d+)(?![0-9])\s*[\]})]?",
@@ -30,8 +31,12 @@ class ContentManager:
 
         self.languages: list[str] | None = None
         self.display_name: str | None = None
+        # Name of the file without the extension or of the folder, before clean_text
+        self.release_name: str = ''
         self.meta_info_list: list[dict] = []
-        self.game_nfo: str = ''
+        self.nfo: str = ''
+        # Folders whose release NFO was already reported with -u: one warning per folder
+        self._nfo_warned: set[str] = set()
         self.category: int | None = None
 
         self.meta_info: str | None = None
@@ -97,7 +102,7 @@ class ContentManager:
             media.pack = pack
             media.metainfo = self.meta_info
             media.doc_description = self.doc_description
-            media.game_nfo = self.game_nfo
+            media.nfo = self.nfo
 
             # Add ID if there are one in the title
             media.imdb_id = self.imdb_id
@@ -105,6 +110,9 @@ class ContentManager:
             media.tmdb_id = self.tmdb_id
             media.igdb_id = self.igdb_id
             media.display_name = self.display_name
+            if media.category == System.category_list.get(System.GAME):
+                # The title of a game is the name of the release: keep the '-' before the releaser
+                media.display_name = ManageTitles.restore_releaser(self.display_name, self.release_name)
 
             return media
         else:
@@ -136,10 +144,14 @@ class ContentManager:
     def process_file(self) -> bool:
         """Process individual files and gather metadata"""
         self.file_name = self.path
+        # A single file has no release NFO
+        self.nfo = ''
+        if self.mode == "man":
+            self.warn_nfo_next_to_file()
 
         # # Display name on webpage
-        self.display_name, _ = os.path.splitext(os.path.basename(self.file_name))
-        self.display_name = ManageTitles.clean_text(self.display_name)
+        self.release_name, _ = os.path.splitext(os.path.basename(self.file_name))
+        self.display_name = ManageTitles.clean_text(self.release_name)
         self.display_name = re.sub(r'[\[\]()]', '', self.display_name)
 
         # current media path
@@ -166,7 +178,8 @@ class ContentManager:
         self.file_name = os.path.join(self.path, files_list[0])
 
         # # Display name on webpage
-        self.display_name = ManageTitles.clean_text(os.path.basename(self.path))
+        self.release_name = os.path.basename(self.path)
+        self.display_name = ManageTitles.clean_text(self.release_name)
         self.display_name = re.sub(r'[\[\]()]', '', self.display_name)
 
         # current media path
@@ -184,11 +197,44 @@ class ContentManager:
             size = os.path.getsize(os.path.join(self.path, file))
             self.meta_info_list.append({"length": size, "path": [file]})
             self.size += size
-            if file.lower().endswith(".nfo"):
-                self.game_nfo = os.path.join(self.path, file)
+        # The NFO of the release (scene games, movies and series): the video folders list only the videos
+        self.nfo = self.find_nfo(self.path)
 
         self.meta_info = json.dumps(self.meta_info_list, indent=4)
         return True
+
+    def warn_nfo_next_to_file(self) -> None:
+        """
+        -u on a file: the release NFO next to it is not sent. Tell the user to upload the folder with -f (#170)
+        """
+        folder = os.path.dirname(os.path.abspath(self.path))
+        if folder in self._nfo_warned:
+            return
+        nfo = self.find_nfo(folder)
+        if nfo:
+            self._nfo_warned.add(folder)
+            custom_console.bot_warning_log(
+                f"<> '{os.path.basename(nfo)}' is not sent with a single file: "
+                f"upload the folder with -f \"{folder}\" to send the NFO to the tracker")
+
+    @staticmethod
+    def find_nfo(folder: str) -> str:
+        """
+        The NFO of the release in the folder, '' if there is none
+
+        The XML .nfo files written by Kodi, Jellyfin, Radarr and Sonarr (movie.nfo, tvshow.nfo..) are metadata,
+        not the NFO of the release: they are skipped
+        """
+        for file in sorted(os.listdir(folder), key=System.natural_key):
+            path = os.path.join(folder, file)
+            if not file.lower().endswith(".nfo") or not os.path.isfile(path):
+                continue
+            with open(path, 'rb') as nfo:
+                start = nfo.read(512).lstrip(b"\xef\xbb\xbf \t\r\n")
+            if not start.startswith(b"<"):
+                return path
+        return ''
+
     def list_files_by_category(self) -> list[str]:
         """List files based on the content category"""
         if self.category ==System.category_list.get(System.GAME):

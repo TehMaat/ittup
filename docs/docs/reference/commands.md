@@ -25,6 +25,7 @@ Upload flags combine with each other (e.g. `-dup -u "<file>"`); search flags com
 | `-reseed` | — | [Reseed](../usage/reseed.md): downloads from the tracker the torrents of your local content |
 | `-watcher` | — | Starts the [watcher](../usage/watcher.md) (monitored folder) |
 | `-notitle` | "title" | [Manual title](../usage/tags.md#manual-title) for the TMDB search |
+| `-tag` | name | [Release group](../usage/tags.md#release-group) at the end of the title, instead of the one in the file name or `RELEASER_SIGN` |
 | `-force` | category | Forces the category: `movie`, `tv`, `game`, `edicola` (no argument: `movie`) |
 | `-noseed` | — | Upload without handing the torrent to the client (no seeding) |
 | `-noup` | — | Creates the `.torrent` in the archive only, no upload |
@@ -32,6 +33,10 @@ Upload flags combine with each other (e.g. `-dup -u "<file>"`); search flags com
 | `-personal` | — | Marks as personal release |
 | `-fl25` `-fl50` `-fl75` `-fl100` | — | Uploads as freeleech 25/50/75/100% (one at a time) |
 | `-int`, `--internal` | — | Uploads as internal release |
+| `-mod`, `--moderation` | — | Asks the tracker to [moderate](../usage/upload.md#moderation) the upload |
+| `-fres`, `--force-resolution` | resolution | Uses this resolution (`720p`, `480p`, `altro`…) instead of the one read from MediaInfo, for every file of the run |
+| `-rename`, `--rename` | — | [Renames the files](../config/options.md#rename-the-files-as-the-title) as the tracker title in this run, even with `RENAME_FILES` set to `False` |
+| `-norename`, `--norename` | — | Doesn't rename the files in this run, even with `RENAME_FILES` set to `True` |
 | `-ftp` | — | [Interactive FTP browser](../usage/ftp.md): download from the remote server and upload |
 
 !!! note "Removed Unit3Dup flags"

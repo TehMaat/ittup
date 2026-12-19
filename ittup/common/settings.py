@@ -13,19 +13,14 @@ from pathvalidate import sanitize_filepath
 from urllib.parse import urlparse
 from pathlib import Path
 
-from ittup.common.trackers.signs_list import SIGNS_LIST
-from ittup.common.trackers.tags_list import TAGS_LIST
-from ittup.common.trackers.ban_list import BAN_LIST
 from ittup.common.trackers import tracker_list
+from ittup.common.trackers.tags_list import TAGS_LIST
 
 from ittup.common.utility import ManageTitles
 
 from ittup.common.about import __version__
 
 config_file = "ittup.json"
-user_tags_file = "tags_list.json"
-user_sign_file = "sign_list.json"
-bane_file = "ban_list.json"
 
 version = __version__
 
@@ -42,21 +37,21 @@ WATCHER_PATH: Path = CONFIG_DIR / "watcher_path"
 WATCHER_QUARANTINE_PATH: Path = CONFIG_DIR / "watcher_quarantine_path"
 # The watcher uploads left to do, kept across restarts
 WATCHER_QUEUE_PATH: Path = CONFIG_DIR / "watcher_queue.json"
+# The TMDB IDs typed by the user for the titles TMDB doesn't find: not asked again for the same title
+MANUAL_IDS_PATH: Path = CONFIG_DIR / "manual_ids.json"
 CACHE_PATH: Path = CONFIG_DIR / "cache_path"
 TORRENT_ARCHIVE_PATH: Path = CONFIG_DIR / "torrent_archive_path"
 # The screenshots of the contents not uploaded that the image hosts could not delete: remove them by hand
 SCREENSHOTS_TO_DELETE_PATH: Path = CONFIG_DIR / "screenshots_to_delete.txt"
 DEFAULT_JSON_PATH: Path = CONFIG_DIR / f"{config_file}"
-USER_TAGS_PATH: Path = CONFIG_DIR / f"{user_tags_file}"
-USER_SIGN_PATH: Path = CONFIG_DIR / f"{user_sign_file}"
-BAN_TAGS_PATH: Path = CONFIG_DIR / f"{bane_file}"
+# The lists that the versions before 2.0 copied into the configuration folder, no longer read: the tags and the
+# releasers come with the package (ittup/common/trackers), TAGS_POSITION_* leaves a tag out of the title
+OBSOLETE_LIST_FILES: list[Path] = [CONFIG_DIR / name
+                                   for name in ("tags_list.json", "sign_list.json", "ban_list.json")]
 
 # Legacy file name -> new path
 LEGACY_CONFIG_FILES: dict[str, Path] = {
     "Unit3Dbot.json": DEFAULT_JSON_PATH,
-    user_tags_file: USER_TAGS_PATH,
-    user_sign_file: USER_SIGN_PATH,
-    bane_file: BAN_TAGS_PATH,
 }
 
 # Attributes where '' already means the default value: older versions added the new attributes to the
@@ -68,6 +63,20 @@ EMPTY_MEANS_DEFAULT: dict[str, set[str]] = {
                          "WATCHER_MAX_RETRIES", "WATCHER_PATH", "WATCHER_DESTINATION_PATH",
                          "WATCHER_QUARANTINE_PATH", "TORRENT_ARCHIVE_PATH", "CACHE_PATH", "TIMEOUT_SCSHOT",
                          "TONEMAP_SCSHOT", "SCREENSHOTS_QUORUM"},
+}
+
+# Renamed attributes, section -> {old name: new name}: the new one takes the value of the old one,
+# unless the user's json file already has it. The old name is obsolete (it stays in the backup)
+RENAMED_KEYS: dict[str, dict[str, str]] = {
+    # ImgFI (imgfi.com) replaced by OnlyImage (onlyimage.org)
+    "tracker_config": {"IMGFI_KEY": "ONLYIMAGE_KEY"},
+    "user_preferences": {"IMGFI_PRIORITY": "ONLYIMAGE_PRIORITY"},
+}
+
+# Old name -> what the user should check after the value moved to the new name
+RENAMED_KEYS_NOTES: dict[str, str] = {
+    "IMGFI_KEY": "ImgFI has been replaced by OnlyImage: your ImgFI key is now ONLYIMAGE_KEY. If the uploads"
+                 " to OnlyImage fail, create a key on https://onlyimage.org and put it in ONLYIMAGE_KEY",
 }
 
 
@@ -100,7 +109,7 @@ class TrackerConfig(BaseModel):
     FREE_IMAGE_KEY: str | None = None
     LENSDUMP_KEY: str | None = None
     PTSCREENS_KEY: str | None = None
-    IMGFI_KEY: str | None = None
+    ONLYIMAGE_KEY: str | None = None
     PASSIMA_KEY: str | None = None
     IMARIDE_KEY: str | None = None
     YOUTUBE_KEY: str | None = None
@@ -138,7 +147,7 @@ class UserPreferences(BaseModel):
     LENSDUMP_PRIORITY: int = 1
     FREE_IMAGE_PRIORITY: int = 2
     IMGBB_PRIORITY: int = 3
-    IMGFI_PRIORITY: int = 4
+    ONLYIMAGE_PRIORITY: int = 4
     PASSIMA_PRIORITY: int = 5
     IMARIDE_PRIORITY: int = 6
     TAGS_POSITION_MOVIE: list[str] | None = None
@@ -173,7 +182,10 @@ class UserPreferences(BaseModel):
     CACHE_DBONLINE: bool = False
     TMDB_DEBUG: bool = False
     PERSONAL_RELEASE: bool = False
+    AUTO_MODERATION: bool = True
     RENAME_FILES: bool = False
+    # Source of the files whose name and MediaInfo don't tell it (es. 'WEB-DL'), None: deduced from the codec
+    DEFAULT_SOURCE: str | None = None
     CHECK_CORRUPTED: bool = True
     CHECK_CORRUPTED_START: int = 10
     CHECK_CORRUPTED_END: int = 90
@@ -423,6 +435,23 @@ class Validate:
         return title[:20]
 
     @staticmethod
+    def source(value: str, field_name: str) -> str | None:
+        """
+        A source tag of the tags list ('WEB-DL', 'WEBRip', 'BluRay'..), any case. Empty: None
+        """
+        if not isinstance(value, str):
+            print(f"-> Please Fix '{field_name}' ['{value}'] in settings.json")
+            exit(1)
+        value = value.strip()
+        if not value:
+            return None
+        if TAGS_LIST.get(value.upper()) == "source":
+            return value
+        print(f"-> Please Fix '{field_name}' ['{value}'] in settings.json: a source tag (es. WEB-DL, WEBRip,"
+              f" BluRay, HDTV) or empty")
+        exit(1)
+
+    @staticmethod
     def integer(value: int | str, field_name: str) -> int:
         """
         Validates integer
@@ -548,7 +577,7 @@ class Config(BaseModel):
                 if field in ['DUPLICATE_ON', 'SKIP_DUPLICATE', 'SKIP_TMDB', 'SKIP_YOUTUBE', 'RESIZE_SCSHOT', 'ANON',
                              'WEBP_ENABLED', 'CACHE_SCR', 'CACHE_DBONLINE', 'TMDB_DEBUG', 'PERSONAL_RELEASE',
                              'RENAME_FILES', 'CHECK_CORRUPTED', 'CHECK_CORRUPTED_IGNORE_DV', 'TONEMAP_SCSHOT',
-                             'SCREENSHOTS_QUORUM']:
+                             'SCREENSHOTS_QUORUM', 'AUTO_MODERATION']:
                     section[field] = Validate.boolean(value=section[field], field_name=field)
 
                 if field in ['TORRENT_COMMENT', 'WATCHER_PATH']:
@@ -591,6 +620,9 @@ class Config(BaseModel):
 
                 if field == 'RELEASER_SIGN':
                     section[field] = Validate.sign(sign=section[field])
+
+                if field == 'DEFAULT_SOURCE':
+                    section[field] = Validate.source(value=section[field], field_name=field)
 
                 if field in ['TAGS_POSITION_MOVIE']:
                     section[field] = Validate.validate_tags_position(position_list=section[field])
@@ -641,33 +673,6 @@ class Load:
         self.config = self.load_config()
 
     @staticmethod
-    def create_tags_list_file(path: Path):
-        """
-        Creates a tags list file
-        """
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as tags_list_file:
-            json.dump(TAGS_LIST, tags_list_file, ensure_ascii=False, indent=4)
-
-    @staticmethod
-    def create_sign_list_file(path: Path):
-        """
-        Creates a sign list file
-        """
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as tags_sign_file:
-            json.dump(SIGNS_LIST, tags_sign_file, ensure_ascii=False, indent=4)
-
-    @staticmethod
-    def create_ban_list_file(path: Path):
-        """
-        Creates a ban list file
-        """
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as ban_list_file:
-            json.dump(BAN_LIST, ban_list_file, ensure_ascii=False, indent=4)
-
-    @staticmethod
     def default_config() -> dict:
         """
         The default configuration: the sections and attributes of the config file, in their order
@@ -683,7 +688,7 @@ class Load:
                 "FREE_IMAGE_KEY": "no_key",
                 "LENSDUMP_KEY": "no_key",
                 "PTSCREENS_KEY": "no_key",
-                "IMGFI_KEY": "no_key",
+                "ONLYIMAGE_KEY": "no_key",
                 "PASSIMA_KEY": "no_key",
                 "IMARIDE_KEY": "no_key",
                 "YOUTUBE_KEY": "no_key",
@@ -718,7 +723,7 @@ class Load:
                 "LENSDUMP_PRIORITY": 1,
                 "FREE_IMAGE_PRIORITY": 2,
                 "IMGBB_PRIORITY": 3,
-                "IMGFI_PRIORITY": 4,
+                "ONLYIMAGE_PRIORITY": 4,
                 "PASSIMA_PRIORITY": 5,
                 "IMARIDE_PRIORITY": 6,
                 "NUMBER_OF_SCREENSHOTS": 4,
@@ -757,7 +762,9 @@ class Load:
                 "CACHE_DBONLINE": "False",
                 "TMDB_DEBUG": "False",
                 "PERSONAL_RELEASE": "False",
+                "AUTO_MODERATION": "True",
                 "RENAME_FILES": "False",
+                "DEFAULT_SOURCE": "",
                 "CHECK_CORRUPTED": "True",
                 "CHECK_CORRUPTED_START": 10,
                 "CHECK_CORRUPTED_END": 90,
@@ -858,18 +865,6 @@ class Load:
             print(f"Create default configuration file: {DEFAULT_JSON_PATH}")
             Load.create_default_json_file(DEFAULT_JSON_PATH)
 
-        if not USER_TAGS_PATH.exists():
-            print(f"Create default Tags_list file: {USER_TAGS_PATH}")
-            Load.create_tags_list_file(USER_TAGS_PATH)
-
-        if not USER_SIGN_PATH.exists():
-            print(f"Create default Sign_list file: {USER_SIGN_PATH}")
-            Load.create_sign_list_file(USER_SIGN_PATH)
-
-        if not BAN_TAGS_PATH.exists():
-            print(f"Create default Ban_list file: {BAN_TAGS_PATH}")
-            Load.create_ban_list_file(BAN_TAGS_PATH)
-
         # Since the last bot version there might are new attributes
         # Load the json file, find the difference between json file and the code. Update the user's json file
         update_config = JsonConfig(default_json_path=DEFAULT_JSON_PATH)
@@ -905,6 +900,12 @@ class JsonConfig:
         # section -> [attribute] for the attributes, or the sections, not used anymore
         self.obsolete_keys: dict[str, list] = {}
 
+        # section -> {old name: new name} for the renamed attributes that kept the user's value
+        self.renamed_keys: dict[str, dict[str, str]] = {}
+
+        # What to check after a renamed attribute kept a value set by the user
+        self.renamed_notes: list[str] = []
+
     def get_config_updated(self) -> dict:
         """
         The default config with the user's values, in the order of the default config
@@ -916,6 +917,12 @@ class JsonConfig:
                 user_section = {}
             # The attributes are read case-insensitively
             user_values = {key.upper(): value for key, value in user_section.items()}
+            for old, new in RENAMED_KEYS.get(section, {}).items():
+                if old in user_values and new not in user_values:
+                    user_values[new] = user_values[old]
+                    self.renamed_keys.setdefault(section, {})[old] = new
+                    if old in RENAMED_KEYS_NOTES and user_values[old] not in ("", "no_key", None):
+                        self.renamed_notes.append(RENAMED_KEYS_NOTES[old])
 
             rebuilt[section] = {}
             for key, default in defaults.items():
@@ -989,6 +996,12 @@ class JsonConfig:
 
         for section, keys in self.filled_keys.items():
             message += f"Empty '{section}' attributes, set to the default value: {keys}\n"
+
+        for section, keys in self.renamed_keys.items():
+            message += f"Renamed '{section}' attributes, with your value: {keys}\n"
+
+        for note in self.renamed_notes:
+            message += f"{note}\n"
 
         for section, keys in self.obsolete_keys.items():
             message += f"Obsolete '{section}' attributes, removed (they are kept in the backup): {keys}\n"

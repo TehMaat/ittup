@@ -12,6 +12,7 @@ from ittup.common.frames import VideoFrame
 from ittup.common.integrity import MediaIntegrity, MIN_FFPROBE_VERSION, UnsupportedFFprobe
 from ittup.common.tags import SearchTags
 from ittup.common.rename import rename_to_title
+from ittup.common.settings import Validate
 from ittup.common.utility import ManageTitles, System
 from ittup.common import title
 
@@ -27,7 +28,7 @@ from ittup.view import custom_console
 
 class VideoManager:
 
-    def __init__(self, contents: list[Media], cli: Namespace, tags_list: dict, sign_list: dict, ban_list: dict,
+    def __init__(self, contents: list[Media], cli: Namespace,
                  on_upload: Callable[[BittorrentData], None] | None = None):
         """
         Initialize the VideoManager with the given contents
@@ -41,11 +42,27 @@ class VideoManager:
         self.torrent_found: bool = False
         self.contents: list[Media] = contents
         self.cli: Namespace = cli
-        self.tags_list: dict = tags_list
-        self.sign_list: dict = sign_list
-        self.ban_list: dict = ban_list
         self.on_upload = on_upload
         self.screenshots_executor: ThreadPoolExecutor | None = None
+
+    def releaser_sign(self) -> str:
+        """
+        The release group at the end of the title: '-tag' of this upload, then RELEASER_SIGN of the config.
+        '' lets the title read it from the file name
+        """
+        tag = Validate.sign(getattr(self.cli, "tag", None) or "").lstrip("-").strip()
+        if tag:
+            return f"-{tag}"
+        return config_settings.user_preferences.RELEASER_SIGN or ""
+
+    def rename_on(self) -> bool:
+        """
+        True if the files are renamed as the title: -rename or -norename for this run, otherwise RENAME_FILES
+        """
+        flag = getattr(self.cli, "rename", None)
+        if flag is not None:
+            return flag
+        return bool(config_settings.user_preferences.RENAME_FILES)
 
     @staticmethod
     def rename_files(content: Media) -> None:
@@ -80,7 +97,7 @@ class VideoManager:
         :return: the screenshots, None if they are extracted later by Video
         """
         # A cached description doesn't need the screenshots, and a renamed file can't be read by ffmpeg
-        if config_settings.user_preferences.CACHE_SCR or config_settings.user_preferences.RENAME_FILES:
+        if config_settings.user_preferences.CACHE_SCR or self.rename_on():
             return None
         video_frames = VideoFrame(content.file_name, num_screenshots=Video.screenshots_number())
         return self.screenshots_executor.submit(video_frames.create)
@@ -150,6 +167,18 @@ class VideoManager:
             return f"S{season:02d}"
         return None
 
+    def force_resolution(self, content: Media) -> None:
+        """
+        Set the resolution of the -fres flag instead of the one read from MediaInfo
+        """
+        forced = getattr(self.cli, "force_resolution", None)
+        if not forced:
+            return
+        if len(self.contents) > 1 and content is self.contents[0]:
+            custom_console.bot_warning_log(f"-fres: '{forced}' is the resolution of every file of this run")
+        custom_console.bot_log(f"Resolution '{forced}' from -fres, MediaInfo is not read")
+        content.resolution = forced
+
     def check(self, content: Media, selected_tracker: str, archive: str):
         """
         Build the final title of the content and check it for duplicates on the tracker
@@ -160,6 +189,9 @@ class VideoManager:
         if self.cli.watcher and os.path.exists(os.path.join(archive, f"{content.torrent_name}.torrent")):
             custom_console.bot_log(f"Watcher Active.. skip the old upload '{content.file_name}'")
             return None
+
+        # -fres: the title, the tracker ID, the rename check and the duplicates use the resolution of the user
+        self.force_resolution(content)
 
         # /// User request to build the title; overwriting display_name
         guess_filename = title.Guessit(content.title_sanitize_tags)
@@ -172,14 +204,13 @@ class VideoManager:
                                  year=guess.get("year", ""),
                                  season=content.guess_season,
                                  episode=content.guess_episode,
-                                 releaser_sign=config_settings.user_preferences.RELEASER_SIGN,
+                                 releaser_sign=self.releaser_sign(),
+                                 default_source=config_settings.user_preferences.DEFAULT_SOURCE,
                                  tags_position=tags_position,
-                                 tags_list=self.tags_list,
-                                 sign_list=self.sign_list,
-                                 ban_list=self.ban_list,
                                  media=content,
                                  )
         content.display_name, _ = search_tags.process()
+        content.review_reasons = search_tags.review_reasons
         if search_tags.mediainfo_tags:
             content.mediainfo_source = " ".join(sum(search_tags.mediainfo_tags.values(), []))
 
@@ -251,15 +282,14 @@ class VideoManager:
         # One content at a time: the screenshots are extracted while the torrent is hashed
         self.screenshots_executor = ThreadPoolExecutor(max_workers=1)
         for content, db in checked:
-            # Skip the corrupted video files: ffprobe reads the container and decodes a few frames.
-            # Disabled until #128 is fixed: VC-1 frames in MKV have no timestamp after the seek and the file looks truncated
-            if False and config_settings.user_preferences.CHECK_CORRUPTED and self.corrupted(content):
+            # Skip the corrupted video files: ffprobe reads the container and decodes a few frames
+            if config_settings.user_preferences.CHECK_CORRUPTED and self.corrupted(content):
                 continue
 
             screenshots = self.extract_screenshots(content)
 
             # Rename the original files as the title shown on the tracker before creating the torrent
-            if config_settings.user_preferences.RENAME_FILES:
+            if self.rename_on():
                 self.rename_files(content=content)
             torrent_filepath = os.path.join(archive, f"{content.torrent_name}.torrent")
 
@@ -300,8 +330,8 @@ class VideoManager:
                 custom_console.bot_warning_log(f"No Upload active. Done.")
                 continue
 
-            # Send to the tracker
-            tracker_response, tracker_message = unit3d_up.send(torrent_archive=torrent_filepath)
+            # Send to the tracker, with the NFO of the release if there is one
+            tracker_response, tracker_message = unit3d_up.send(torrent_archive=torrent_filepath, nfo_path=content.nfo)
 
             # Store response for the torrent clients
             bittorrent_list.append(

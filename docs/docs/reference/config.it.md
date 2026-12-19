@@ -15,7 +15,7 @@ Ogni chiave di `ittup.json`, sezione per sezione. "Default" è il valore nel fil
 | `FREE_IMAGE_KEY` | stringa | `no_key` | almeno un host | Chiave FreeImage |
 | `LENSDUMP_KEY` | stringa | `no_key` | almeno un host | Chiave LensDump |
 | `PTSCREENS_KEY` | stringa | `no_key` | almeno un host | Chiave PtScreens |
-| `IMGFI_KEY` | stringa | `no_key` | almeno un host | Chiave ImgFI |
+| `ONLYIMAGE_KEY` | stringa | `no_key` | almeno un host | Chiave OnlyImage (`IMGFI_KEY` viene convertita in automatico) |
 | `PASSIMA_KEY` | stringa | `no_key` | almeno un host | Chiave PassIMA |
 | `IMARIDE_KEY` | stringa | `no_key` | almeno un host | Chiave ImaRide |
 | `YOUTUBE_KEY` | stringa | `no_key` | no | Chiave YouTube Data API (trailer) |
@@ -54,7 +54,7 @@ Ogni chiave di `ittup.json`, sezione per sezione. "Default" è il valore nel fil
 | `LENSDUMP_PRIORITY` | numero | `1` | Priorità LensDump |
 | `FREE_IMAGE_PRIORITY` | numero | `2` | Priorità FreeImage |
 | `IMGBB_PRIORITY` | numero | `3` | Priorità ImgBB |
-| `IMGFI_PRIORITY` | numero | `4` | Priorità ImgFI |
+| `ONLYIMAGE_PRIORITY` | numero | `4` | Priorità OnlyImage (`IMGFI_PRIORITY` viene convertita in automatico) |
 | `PASSIMA_PRIORITY` | numero | `5` | Priorità PassIMA |
 | `IMARIDE_PRIORITY` | numero | `6` | Priorità ImaRide |
 | `NUMBER_OF_SCREENSHOTS` | numero | `4` | Screenshot estratti dal video (2–10) |
@@ -87,7 +87,9 @@ Ogni chiave di `ittup.json`, sezione per sezione. "Default" è il valore nel fil
 | `CACHE_DBONLINE` | booleano | `False` | Cache su disco delle ricerche online (ID TMDB/IMDB/TVDB/IGDB) |
 | `TMDB_DEBUG` | booleano | `False` | Log dei punteggi di confronto titoli TMDB (richieste HTTP extra) |
 | `PERSONAL_RELEASE` | booleano | `False` | Personal release su ogni upload |
-| `RENAME_FILES` | booleano | `False` | Rinomina i file originali come il titolo del tracker prima dell'upload |
+| `AUTO_MODERATION` | booleano | `True` | Manda in moderazione allo staff un possibile falso REMUX o WEBRip |
+| `RENAME_FILES` | booleano | `False` | Rinomina i file originali come il titolo del tracker prima dell'upload (`-rename` / `-norename` lo scavalcano per una run) |
+| `DEFAULT_SOURCE` | stringa | `""` | Sorgente dei file di cui né il nome né il MediaInfo dicono la sorgente (es. `WEB-DL`), per il titolo, il tipo e `RENAME_FILES` |
 | `CHECK_CORRUPTED` | booleano | `True` | Salta i file video corrotti, controllati con ffprobe (5.1 o successivo) prima dell'upload |
 | `CHECK_CORRUPTED_START` | numero | `10` | Inizio dell'intervallo controllato, in percentuale della durata |
 | `CHECK_CORRUPTED_END` | numero | `90` | Fine dell'intervallo controllato, in percentuale della durata |

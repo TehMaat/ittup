@@ -14,7 +14,7 @@ When TMDB finds the movie or TV show, the title is the **Italian title from TMDB
 
 The title from the name keeps the special characters written in it: `Spider-Man.No.Way.Home.2021` gives `Spider-Man No Way Home`, `Mission: Impossible - Dead Reckoning (2023)` keeps the colon and the dash.
 
-The tags of the file name are found whatever their case, and the title writes them as the tags list of ITTup does: `Movie.2020.Repack…` and `Movie.2020.repack…` both give `REPACK`, `Remux` gives `REMUX`, `Amzn` gives `AMZN`. A few sources have a fixed spelling: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`.
+The tags of the file name are found whatever their case, and the title writes them as the tags list of ITTup does: `Movie.2020.Repack…` and `Movie.2020.repack…` both give `REPACK`, `Remux` gives `REMUX`, `Amzn` gives `AMZN`. A few sources have a fixed spelling: `BluRay`, `WEB-DL`, `WEBRip`, `BDRip`, `UHDRip`, `WEBMux`, `DLMux`, `BDMux`, `DVDMux`, `WEB-DLMux`. A *Mux source is written once and is the type of the release: `BDMux`, not `BDMUX REMUX` (only `VU` and `UNTOUCHED` become `VU REMUX`, `UNTOUCHED REMUX`).
 
 ## Season and episode packs
 
@@ -45,7 +45,8 @@ The release type, read from the source/remux tags of the file name, decides how 
 
 | Release type | Tags | Codec |
 |---|---|---|
-| Untouched | `REMUX`, `BDREMUX`, `BDMUX`, `VU`, `UNTOUCHED`, `DVDMUX`, `FULL DISC` | `AVC` / `HEVC` |
+| Untouched | `REMUX`, `BDREMUX`, `VU`, `UNTOUCHED`, `FULL DISC` | `AVC` / `HEVC` |
+| BDMux | `BDMUX`, `DVDMUX` | `x264` / `x265` with the x264/x265 signature or x264/x265 in the name, `AVC` / `HEVC` otherwise |
 | WEB-DL | `WEB-DL`, `WEB`, `WEBDL`, `WEB-DLMUX`, `WEBMUX`, `DLMUX`, `HDTV` | `H.264` / `H.265` |
 | Encode | `ENCODE`, `WEBRIP`, `BDRIP`, `BRRIP`, `DVDRIP`, `UHDRIP`, `FHDRIP`, `WEB-DLRIP` | `x264` / `x265` |
 

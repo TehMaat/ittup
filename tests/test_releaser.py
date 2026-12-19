@@ -19,6 +19,8 @@ from ittup.common.trackers.signs_list import SIGNS_LIST
     ("Three Thousand Years of Longing (2022) iTA-ENG.Bluray.1080p.x264-Dr4gon MIRCrew.mkv", "-Dr4gon MIRCrew"),
     ("Film 2024 1080p ITA-ENG H264 - mircrew.mkv", "-mircrew"),
     ("Film.2024.1080p.WEB-DL.DDP5.1.H.264-NAHOM.mkv", "-NAHOM"),
+    ("The.Only.Living.Pickpocket.in.New.York.2026.1080p.AMZN.WEB-DL.ITA.ENG.DDP5.1.H.264-THD.mkv", "-THD"),
+    ("A.Discovery.Of.Witches.S01E01.Episodio.Uno.1080p.BDMux.ITA.ENG.DD5.1.x264-BlackBit.mkv", "-BlackBit"),
     ("Il.Gladiatore.2.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.TrueHD.ITA.ENG-[HD4ME].mkv", "-HD4ME"),
     # A folder: no extension, '.GP' is part of the group
     ("Serie.S01.1080p.WEB-DL.ITA.ENG.SUBS-MeM.GP", "-MeM.GP"),

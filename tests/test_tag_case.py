@@ -37,9 +37,16 @@ def search(filename: str, tags_list: dict | None = None) -> SearchTags:
     # The tags of TAG_NORMALIZE keep their spelling
     ("Movie.2020.1080p.bluray.x264-GRP.mkv", "Movie 2020 BluRay-GRP"),
     ("Movie.2020.1080p.Webmux.H264-GRP.mkv", "Movie 2020 WEBMux-GRP"),
-    ("Movie.2020.1080p.Dlmux.H264-GRP.mkv", "Movie 2020 DLMux REMUX-GRP"),
-    ("Movie.2020.1080p.DLMUX.H264-GRP.mkv", "Movie 2020 DLMux REMUX-GRP"),
-    ("Movie.2020.1080p.DLMux.H264-GRP.mkv", "Movie 2020 DLMux REMUX-GRP"),
+    # A *Mux tag is the type of the release: no REMUX after it
+    ("Movie.2020.1080p.Dlmux.H264-GRP.mkv", "Movie 2020 DLMux-GRP"),
+    ("Movie.2020.1080p.DLMUX.H264-GRP.mkv", "Movie 2020 DLMux-GRP"),
+    ("Movie.2020.1080p.DLMux.H264-GRP.mkv", "Movie 2020 DLMux-GRP"),
+    ("Movie.2020.1080p.BDMux.x264-GRP.mkv", "Movie 2020 BDMux-GRP"),
+    ("Movie.2020.1080p.BDMUX.x264-GRP.mkv", "Movie 2020 BDMux-GRP"),
+    ("Movie.2020.DVDMux.XviD-GRP.avi", "Movie 2020 DVDMux-GRP"),
+    ("Movie.2020.1080p.WEB-DLMux.H264-GRP.mkv", "Movie 2020 WEB-DLMux-GRP"),
+    ("Movie.2020.1080p.WEBDLMUX.H264-GRP.mkv", "Movie 2020 WEBDLMux-GRP"),
+    ("Movie.2020.1080p.WEB-MUX.H264-GRP.mkv", "Movie 2020 WEB-Mux-GRP"),
 ])
 def test_the_title_writes_the_tags_as_the_tags_list(filename, expected):
     assert search(filename).process()[0] == expected

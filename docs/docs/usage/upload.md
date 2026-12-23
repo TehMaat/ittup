@@ -53,6 +53,7 @@ They combine with `-u`, `-f` and `-scan`:
 | `-norename` | **Doesn't rename** the files in this run (`--norename`), even with `RENAME_FILES` set to `True` |
 | `-force <category>` | Forces the category: `movie`, `tv`, `game`, `edicola` (without argument: `movie`) |
 | `-notitle "<title>"` | Uses this title for the TMDB search instead of the one derived from the file name |
+| `-tmdb <id>` `-imdb <id>` `-tvdb <id>` | Uses this **ID** instead of searching the title ([IDs in the command](#ids-in-the-command)). Only with `-u` and `-f` |
 | `-reseed` | Reseed mode ([Reseed](reseed.md)) |
 
 !!! note "`-int` and freeleech need the permission"
@@ -85,6 +86,20 @@ The tracker refuses torrents whose files or folders have `:` `?` `*` `<` `>` `|`
 
 !!! warning "Files seeded elsewhere"
     A renamed file is no longer found by the clients that were already seeding it with its old name.
+
+## IDs in the command
+
+To give the ID without renaming the file, add it to `-u` or `-f`:
+
+```bash
+ittup -u "/path/12.12.12.S01E08.1080p.mkv" -tmdb 254630
+```
+
+- `-imdb` (`tt0133093` or `0133093`) and `-tvdb` work too: the bot asks TMDB for the matching TMDB ID.
+- It replaces the IDs in the file name.
+- With `-u` on a folder the ID is used for every file in it: use it for the episodes of one show, not for different movies.
+- `-scan` and `-watcher` refuse it, because they upload different titles. Games and documents ignore it, with a warning.
+- Without an upload the same flags [search the tracker](search.md#filters).
 
 ## IDs in the name
 

@@ -103,3 +103,37 @@ def test_moderation_flag_help(monkeypatch, capsys):
     upload_options = help_text[help_text.index("Upload Commands:"):help_text.index("Search Commands:")]
     assert "Ask the tracker to moderate the upload" in upload_options
     assert "In moderation" not in help_text
+
+
+@pytest.mark.parametrize("flag, value, name, expected", [
+    ("-tmdb", "254630", "tmdb_id", "254630"),
+    ("-imdb", "tt0133093", "imdb_id", "0133093"),
+    ("-imdb", "0133093", "imdb_id", "0133093"),
+    ("-tvdb", "450094", "tvdb_id", "450094"),
+])
+@pytest.mark.parametrize("upload", ["-u", "-f"])
+def test_the_id_of_the_upload(monkeypatch, upload, flag, value, name, expected):
+    assert getattr(parse(monkeypatch, upload, "/tmp/show", flag, value), name) == expected
+
+
+@pytest.mark.parametrize("flag, value", [("-tmdb", "tv/254630"), ("-tmdb", "0"), ("-tmdb", "tt0133093"),
+                                         ("-imdb", "nm0133093"), ("-tvdb", "-5")])
+def test_an_invalid_id_stops_before_the_upload(monkeypatch, capsys, flag, value):
+    with pytest.raises(SystemExit):
+        parse(monkeypatch, "-u", "/tmp/movie.mkv", f"{flag}={value}")
+    assert "invalid ID" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("mode", [("-scan", "/tmp/shows"), ("-watcher",)])
+@pytest.mark.parametrize("flag", ["-tmdb", "-imdb", "-tvdb"])
+def test_scan_and_watcher_refuse_the_ids(monkeypatch, capsys, mode, flag):
+    with pytest.raises(SystemExit):
+        parse(monkeypatch, *mode, flag, "603")
+    assert "not allowed with -scan and -watcher" in capsys.readouterr().err
+
+
+def test_the_ids_of_a_search_are_unchanged(monkeypatch):
+    args = parse(monkeypatch, "-tmdb", "603", "-res", "1080p")
+    assert (args.tmdb_id, args.resolution) == ("603", "1080p")
+    assert parse(monkeypatch, "-imdb", "tt0133093").imdb_id == "tt0133093"
+    assert parse(monkeypatch, "-tvdb", "450094").tvdb_id == 450094

@@ -60,8 +60,15 @@ class ContentManager:
             self.media_list = [media for media in self.media_list
                                if os.path.normpath(media.torrent_path) in include]
 
+    def forced_ids(self) -> dict[str, str]:
+        """ The IDs of the upload given in the command (-tmdb, -imdb, -tvdb) """
+        ids = {name: getattr(self.cli, name, None) for name in ("tmdb_id", "imdb_id", "tvdb_id")}
+        return {name: value for name, value in ids.items() if value}
+
     def process(self)-> list[Media]:
         contents = []
+        if self.forced_ids() and len(self.media_list) > 1:
+            custom_console.bot_warning_log("The ID of the command is used for every file of this run")
         for media in self.media_list:
             # The tracker refuses the files with ':', '?', '*'.. in their names: rename them
             new_path = rename_invalid(media.torrent_path)
@@ -109,6 +116,7 @@ class ContentManager:
             media.tvdb_id = self.tvdb_id
             media.tmdb_id = self.tmdb_id
             media.igdb_id = self.igdb_id
+            self.force_ids(media)
             media.display_name = self.display_name
             if media.category == System.category_list.get(System.GAME):
                 # The title of a game is the name of the release: keep the '-' before the releaser
@@ -118,6 +126,20 @@ class ContentManager:
         else:
             return False
 
+
+    def force_ids(self, media: Media) -> None:
+        """
+        Use the IDs of the command instead of the ones in the name: they are not mixed, they may be of another title
+        """
+        ids = self.forced_ids()
+        if not ids:
+            return
+        if media.category not in (System.category_list.get(System.MOVIE), System.category_list.get(System.TV_SHOW)):
+            custom_console.bot_warning_log(f"-tmdb, -imdb and -tvdb are ignored: '{media.title}' is not a movie"
+                                           " or a series")
+            return
+        for name in ("tmdb_id", "imdb_id", "tvdb_id"):
+            setattr(media, name, ids.get(name, 0))
 
     def search_ids(self):
         # Reset the IDs of the previous file: this instance processes every media in the list

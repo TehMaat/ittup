@@ -1,15 +1,38 @@
 # -*- coding: utf-8 -*-
+import re
 from datetime import date
+from typing import Any
 
 import guessit
 from ittup.common.utility import ManageTitles
+
+# Only numbers before the season of a TV show, with the year after them if there is one:
+# '12.12.12.S01E08', '1923.S01', '9-1-1.S07E01', '12.12.12.2026.S01E08'
+NUMERIC_TITLE = re.compile(r"^[\s._-]*(\d{1,4}(?:[\s._-]+\d{1,4}){0,3}?)[\s._-]+"
+                           r"(?:[\[(]?((?:19|20)\d{2})[\])]?[\s._-]+)?"
+                           r"(?=S\d{1,3}(?:[\s._-]*E\d+)*(?![a-z0-9]))", re.IGNORECASE)
+
+
+def guess_name(name: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
+    """
+    What guessit reads in a release name. The numbers before the season of a TV show are its title: guessit reads
+    '12.12.12.S01E08' as December 12th 2012 and '1923.S01E01' as the year, and takes the episode title as the title
+    """
+    match = NUMERIC_TITLE.match(name)
+    if not match:
+        return guessit.guessit(name, options)
+    title, year = match.groups()
+    # guessit reads the rest of the name after a title with no numbers
+    guess = guessit.guessit(f"Title {f'{year} ' if year else ''}{name[match.end():]}", options)
+    guess["title"] = re.sub(r"[\s._-]+", " ", title)
+    return guess
 
 
 class Guessit:
 
     def __init__(self, filename: str):
         temp_name = ManageTitles.replace(filename)
-        self.guessit = guessit.guessit(temp_name)
+        self.guessit = guess_name(temp_name)
         self.filename = filename
 
     @property
@@ -71,7 +94,7 @@ class Guessit:
         Get the episode title
         :return:
         """
-        return guessit.guessit(self.filename, {"excludes": "part"}).get("episode_title", "")
+        return guess_name(self.filename, {"excludes": "part"}).get("episode_title", "")
 
 
     @property

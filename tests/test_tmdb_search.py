@@ -133,3 +133,17 @@ def test_an_alternative_title_of_another_year_is_skipped():
     # Without a year the alternative title is enough
     db.media.guess_filename.guessit_year = None
     assert db.is_like([old]) is old
+
+
+def test_a_show_with_a_date_as_title_is_found():
+    """ Issue #207: '12.12.12' is the title of the 2026 show, not December 12th 2012 """
+    from ittup.core.media import Media
+    show = Show(id=254630, title="12 12 12", original="12 12 12", date="2026-11-13")
+    db = DbOnline.__new__(DbOnline)
+    db.media = Media("/media", "12.12.12.S01E08.The.Banks.Must.Pay.1080p.ATVP.WEB-DL.ENG.ITA.H265-TBK.mkv")
+    db.query, db.category, db.no_title, db.relaxed_year = db.media.guess_title, "tv", None, False
+    db._search = lambda q, category: {"12 12 12": [show]}.get(q, [])
+    db.alternative = db.translations = lambda media_id, category: []
+    result, _ = db.search_queries()
+    assert result is show
+    assert db.query == "12 12 12"

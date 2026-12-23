@@ -102,6 +102,8 @@ The `{imdb-tt…}` format is the one used by Radarr, Sonarr and Plex, `[tmdbid-�
 
 Without an ID, the bot searches TMDB for the title taken from the name. When it isn't found it retries with the whole name before the year (`(500) Days of Summer`) and with the titles in brackets (`Lo Chiamavano Jeeg Robot (They Call Me Jeeg)`), and finally with a year tolerance: one year for movies (end-of-year releases), the year of a later season for TV shows.
 
+The numbers before the season or the episode are the title of the show, not a date or a year: `12.12.12.S01E08` is *12 12 12* and `1923.S01E01` is *1923*. To give the year too, write it after the title: `12.12.12.2026.S01E08`.
+
 ## Titles not found on TMDB
 
 When TMDB doesn't find the title, the bot asks for the TMDB ID (`0` skips it). The ID you type is saved in `ittup_config/manual_ids.json`, so the next upload of the same title is not asked again: the other episodes of the same show, or the same movie uploaded later. The bot writes `TMDB ID … from the IDs typed in a previous upload` in the log.

@@ -110,3 +110,39 @@ RANMA = "Ranma.1-2.2024.S03E09.Ryoga.Come.Home.1080p.NF.WEB-DL.ENG.ITA.JAP.H264-
 def test_guessit_year(filename, year):
     from ittup.common.title import Guessit
     assert Guessit(filename).guessit_year == year
+
+
+# Issue #207: a TV show whose title is a date or a number
+@pytest.mark.parametrize("name, title, year, season, episode", [
+    ("12.12.12.S01E08.The.Banks.Must.Pay.1080p.ATVP.WEB-DL.ENG.ITA.Atmos.DDP5.1.H265-TBK.mkv", "12 12 12", None, 1, 8),
+    ("12 12 12 S01E08 Le banche devono pagare 2160p DVHDR10.mkv", "12 12 12", None, 1, 8),
+    # No episode title: the name written by RENAME_FILES
+    ("12.12.12.S01E08.2160p.UHD.WEB-DL.DD+.5.1.Atmos.ITA.ENG.SUBS.DV.HDR10+.H.265.mkv", "12 12 12", None, 1, 8),
+    # A season pack
+    ("12.12.12.S01.1080p.WEB-DL.H264-TBK", "12 12 12", None, 1, None),
+    ("1923.S01E01.Titolo.Episodio.1080p.WEB-DL.H264-TBK.mkv", "1923", None, 1, 1),
+    ("1992.S01E01.1080p.WEB-DL.H264-TBK.mkv", "1992", None, 1, 1),
+    # The year after the title
+    ("12.12.12.2026.S01E08.1080p.WEB-DL.H264-TBK.mkv", "12 12 12", 2026, 1, 8),
+    ("12.12.12.(2026).S01E08.1080p.WEB-DL.H264-TBK.mkv", "12 12 12", 2026, 1, 8),
+    ("1923.2022.S01E01.1080p.WEB-DL.H264-TBK.mkv", "1923", 2022, 1, 1),
+    # Read well by guessit alone
+    ("11.22.63.S01E01.The.Rabbit.Hole.1080p.WEB-DL.H264-TBK.mkv", "11 22 63", None, 1, 1),
+    ("11.22.63.2016.S01E01.1080p.WEB-DL.H264-TBK.mkv", "11 22 63", 2016, 1, 1),
+    ("22.11.63.S01E01.La.Tana.Del.Coniglio.1080p.WEB-DL.H264-TBK.mkv", "22 11 63", None, 1, 1),
+    ("9-1-1.S07E01.Abandon.Ships.1080p.WEB-DL.H264-TBK.mkv", "9 1 1", None, 7, 1),
+    ("24.S01E01.Midnight.1080p.WEB-DL.H264-TBK.mkv", "24", None, 1, 1),
+    # A title with words: the date and the year are not the title
+    ("Ranma.1-2.2024.S01E01.1080p.WEB-DL.H264-TBK.mkv", "Ranma", 2024, 1, 1),
+    ("The.Daily.Show.2024.03.12.1080p.WEB-DL.H264-TBK.mkv", "The Daily Show", 2024, None, None),
+    ("Doctor.Who.2005.S01E01.1080p.WEB-DL.H264-TBK.mkv", "Doctor Who", 2005, 1, 1),
+    # Movies
+    ("1917.2019.1080p.WEB-DL.H264-TBK.mkv", "1917", 2019, None, None),
+    ("2012.2009.1080p.WEB-DL.H264-TBK.mkv", "2012", 2009, None, None),
+])
+def test_a_show_with_a_number_as_title(name, title, year, season, episode):
+    from ittup.core.media import Media
+    media = Media("/media", name)
+    guess = media.guess_filename
+    assert (media.guess_title, guess.guessit_year, guess.guessit_season, guess.guessit_episode) \
+        == (title, year, season, episode)

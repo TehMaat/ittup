@@ -102,6 +102,8 @@ Il formato `{imdb-tt…}` è quello di Radarr, Sonarr e Plex, `[tmdbid-…]` que
 
 Senza ID, il bot cerca su TMDB il titolo ricavato dal nome. Se non lo trova riprova con il nome completo prima dell'anno (`(500) Days of Summer`) e con i titoli tra parentesi (`Lo Chiamavano Jeeg Robot (They Call Me Jeeg)`), e infine con una tolleranza sull'anno: un anno di differenza per i film (uscite a fine anno), l'anno di una stagione successiva per le serie.
 
+I numeri prima della stagione o dell'episodio sono il titolo della serie, non una data o un anno: `12.12.12.S01E08` è *12 12 12* e `1923.S01E01` è *1923*. Per indicare anche l'anno, scrivilo dopo il titolo: `12.12.12.2026.S01E08`.
+
 ## Titoli non trovati su TMDB
 
 Quando TMDB non trova il titolo, il bot chiede l'ID TMDB (`0` salta). L'ID inserito viene salvato in `ittup_config/manual_ids.json`, così al prossimo caricamento dello stesso titolo non viene chiesto di nuovo: gli altri episodi della stessa serie, o lo stesso film caricato più tardi. Nel log il bot scrive `TMDB ID … from the IDs typed in a previous upload`.

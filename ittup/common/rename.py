@@ -3,8 +3,7 @@ import os
 import re
 from dataclasses import dataclass
 
-import guessit
-
+from ittup.common.title import guess_name
 from ittup.common.trackers.tags_list import TAGS_LIST
 from ittup.view import custom_console
 
@@ -107,7 +106,7 @@ def with_episode_title(target: str, old_name: str) -> str:
     'Show.S02E07.1080p' with 'Show S02E07 Che il gioco abbia inizio 1080p HEVC' ->
     'Show.S02E07.Che.il.gioco.abbia.inizio.1080p'. The target is returned as it is without an episode title
     """
-    episode_title = guessit.guessit(old_name).get("episode_title")
+    episode_title = guess_name(old_name).get("episode_title")
     if not isinstance(episode_title, str) or not episode_title.strip():
         return target
     match = EPISODE_TAG.search(target)
@@ -173,7 +172,7 @@ def plan_name(name: str, target: str, info: TitleInfo | None) -> RenamePlan:
         info: what the name should say
     """
     info = info or TitleInfo()
-    guess = guessit.guessit(name)
+    guess = guess_name(name)
     has_source = bool(SOURCE.search(name) or guess.get("source"))
     name_family = codec_family(name)
     has_video = bool(name_family or guess.get("video_codec"))

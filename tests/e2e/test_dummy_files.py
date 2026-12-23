@@ -154,6 +154,33 @@ def test_upload_a_movie(home, media):
     assert "https://ptscreens.com/images/dummy.png" in upload["description"]
 
 
+def tracker_searches(run: Run, after_the_upload: bool = False) -> list[str]:
+    """ The searches on the tracker by TMDB ID """
+    urls = [r["url"] for r in run.requests]
+    if after_the_upload:
+        urls = urls[urls.index("https://tracker.test/api/torrents/upload"):]
+    return [url for url in urls if "/api/torrents/filter" in url and "tmdbId" in url]
+
+
+def test_upload_with_the_tmdb_id_of_the_command(home, media):
+    """ -tmdb with -u is the ID of the upload, not a search on the tracker """
+    run = ittup(home, "-u", str(media / MOVIE), "-noseed", "-tmdb", "777")
+
+    assert_clean(run)
+    [upload] = run.uploads()
+    assert (upload["tmdb"], upload["imdb"]) == ("777", "137523")
+    # The title isn't searched on TMDB, and the tracker isn't searched after the upload
+    assert not [r["url"] for r in run.requests if "/3/search/" in r["url"]]
+    assert tracker_searches(run, after_the_upload=True) == []
+
+
+def test_the_tmdb_id_alone_searches_the_tracker(home):
+    run = ittup(home, "-tmdb", "777")
+
+    assert run.uploads() == []
+    assert len(tracker_searches(run)) == 1
+
+
 def test_noup_creates_the_torrent_without_uploading(home, media):
     run = ittup(home, "-u", str(media / MOVIE), "-noup")
 

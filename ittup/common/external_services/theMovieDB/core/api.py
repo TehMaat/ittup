@@ -237,10 +237,18 @@ class TmdbAPI(MyHttp):
 
     def find_by_imdb(self, imdb_id: int, category: str) -> int | None:
         """ Return the TMDB ID of the movie or tv show that matches the IMDB ID """
+        return self._find(f'tt{int(imdb_id):07d}', 'imdb_id', category)
+
+    def find_by_tvdb(self, tvdb_id: int, category: str) -> int | None:
+        """ Return the TMDB ID of the movie or tv show that matches the TVDB ID """
+        return self._find(str(int(tvdb_id)), 'tvdb_id', category)
+
+    def _find(self, external_id: str, source: str, category: str) -> int | None:
+        """ Return the TMDB ID that matches the ID of another site, None if TMDB doesn't know it """
         if category not in ['movie', 'tv']:
             return None
-        request = {'url': f'{base_url}/find/tt{int(imdb_id):07d}', 'datatype': dict, 'query': '',
-                   'params': {'external_source': 'imdb_id'}}
+        request = {'url': f'{base_url}/find/{external_id}', 'datatype': dict, 'query': '',
+                   'params': {'external_source': source}}
         response = self.request(endpoint=request)
         if response:
             results = response[0].get(f'{category}_results', [])
@@ -476,6 +484,12 @@ class DbOnline(TmdbAPI):
             tmdb_id = self.find_by_imdb(imdb_id=imdb_id, category=self.category) or 0
             if not tmdb_id:
                 custom_console.bot_warning_log(f"TMDB ID not found for IMDB ID '{imdb_id}'")
+
+        # The same with the TVDB ID
+        if not tmdb_id and tvdb_id:
+            tmdb_id = self.find_by_tvdb(tvdb_id=tvdb_id, category=self.category) or 0
+            if not tmdb_id:
+                custom_console.bot_warning_log(f"TMDB ID not found for TVDB ID '{tvdb_id}'")
 
         original_language = None
         if tmdb_id > 0:

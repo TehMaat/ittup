@@ -66,9 +66,9 @@ I flag di upload si combinano tra loro (es. `-dup -u "<file>"`); i flag di ricer
 | `-file`, `--filename` | "nome" | Filtra per nome file |
 | `-se`, `--season` | numero | Stagione |
 | `-ep`, `--episode` | numero | Episodio |
-| `-tmdb` | ID | Per ID TMDB (con `-res`: combo titolo+risoluzione) |
-| `-imdb` | ID | Per ID IMDB |
-| `-tvdb` | ID | Per ID TVDB |
+| `-tmdb` | ID | Per ID TMDB (con `-res`: combo titolo+risoluzione). Con `-u` e `-f`: [l'ID del caricamento](../usage/upload.md#id-nel-comando) |
+| `-imdb` | ID | Per ID IMDB. Con `-u` e `-f`: [l'ID del caricamento](../usage/upload.md#id-nel-comando) |
+| `-tvdb` | ID | Per ID TVDB. Con `-u` e `-f`: [l'ID del caricamento](../usage/upload.md#id-nel-comando) |
 | `-mal` | ID | Per ID MyAnimeList |
 | `-playid` | ID | Per playlist |
 | `-coll` | ID | Per collection |

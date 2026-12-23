@@ -171,6 +171,11 @@ def main():
         bot = Bot(path='', cli=cli.args, mode="folder", trackers_name_list=tracker_name_list)
         bot.ftp()
 
+    # With an upload -tmdb, -imdb and -tvdb are its IDs, not a search on the tracker
+    if ((cli.args.upload or cli.args.folder or cli.args.ftp)
+            and (cli.args.tmdb_id or cli.args.imdb_id or cli.args.tvdb_id)):
+        return
+
     # Commands list: commands not necessary for upload but may be useful
     torrent_info = View(tracker_name=TRACKER_NAME)
 

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import os
+import re
 import argparse
 
 from ittup.common.utility import System
@@ -21,6 +22,18 @@ def tracker_resolution(value: str) -> str:
     if resolution not in resolutions:
         raise argparse.ArgumentTypeError(f"invalid resolution '{value}', choose one of: {', '.join(resolutions)}")
     return resolution
+
+
+def upload_id(flag: str, value: str | int) -> str:
+    """
+    -tmdb, -imdb, -tvdb with an upload: the number of the ID ('tt0133093' -> '0133093' for -imdb)
+    """
+    text = str(value).strip()
+    if flag == "-imdb":
+        text = re.sub(r"^tt", "", text, flags=re.IGNORECASE)
+    if not re.fullmatch(r"[0-9]+", text) or not int(text):
+        raise ValueError(f"argument {flag}: invalid ID '{value}'")
+    return text
 
 
 class CommandLine:
@@ -132,9 +145,12 @@ class CommandLine:
         filter_group.add_argument("-ep", "--episode", type=str, help="Episode")
 
         # IDs
-        filter_group.add_argument("-tmdb", "--tmdb_id", type=str, help="TMDB ID")
-        filter_group.add_argument("-imdb", "--imdb_id", type=str, help="IMDB ID")
-        filter_group.add_argument("-tvdb", "--tvdb_id", type=int, help="TVDB ID")
+        filter_group.add_argument("-tmdb", "--tmdb_id", type=str,
+                                  help="TMDB ID: a search filter, or the ID of the upload with -u and -f")
+        filter_group.add_argument("-imdb", "--imdb_id", type=str,
+                                  help="IMDB ID: a search filter, or the ID of the upload with -u and -f")
+        filter_group.add_argument("-tvdb", "--tvdb_id", type=int,
+                                  help="TVDB ID: a search filter, or the ID of the upload with -u and -f")
         filter_group.add_argument("-mal", "--mal_id", type=str, help="MAL ID")
         filter_group.add_argument("-playid", "--playlist_id", type=str, help="Playlist ID")
         filter_group.add_argument("-coll", "--collection_id", type=str, help="Collection ID")
@@ -180,6 +196,22 @@ class CommandLine:
         # /////////////////////////
         if self.args.upload:
             self.args.upload = os.path.expanduser(self.args.upload)
+
+        # /////////////////////////
+        # IDs of the upload
+        # /////////////////////////
+        for flag, name in (("-tmdb", "tmdb_id"), ("-imdb", "imdb_id"), ("-tvdb", "tvdb_id")):
+            value = getattr(self.args, name)
+            if value is None:
+                continue
+            if self.args.scan or self.args.watcher:
+                parser.error(f"argument {flag}: not allowed with -scan and -watcher, which upload different contents."
+                             " Use -u or -f")
+            if self.args.upload or self.args.folder or self.args.ftp:
+                try:
+                    setattr(self.args, name, upload_id(flag, value))
+                except ValueError as error:
+                    parser.error(str(error))
 
         # /////////////////////////
         # Validate force category

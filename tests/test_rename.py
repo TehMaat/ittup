@@ -242,6 +242,9 @@ DEXTER_TITLE = "Dexter: Resurrection S02E07 1080p FullHD WEB-DL DD+ 5.1 DD+ 5.1 
     ("Show.S01E01-E02.1080p", "Show S01E01-E02 Titolo Doppio 1080p", "Show.S01E01-E02.Titolo.Doppio.1080p"),
     # Characters not valid in a file name are removed as from the rest of the name
     ("Show.S01E02.1080p", "Show S01E02 Chi è? Lui: il capo 1080p", "Show.S01E02.Chi.è.Lui.il.capo.1080p"),
+    # A show whose title is a date (issue #207)
+    ("12.12.12.S01E08.2160p.H.265", "12 12 12 S01E08 Le banche devono pagare 2160p DVHDR10",
+     "12.12.12.S01E08.Le.banche.devono.pagare.2160p.H.265"),
     # No episode title: the target as it is
     ("Show.S01E05.1080p", "Show.S01E05.1080p.WEB-DL.ITA.ENG", "Show.S01E05.1080p"),
     ("Show.S04E01.1080p", "show.s04e01.1080p", "Show.S04E01.1080p"),

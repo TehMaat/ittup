@@ -10,6 +10,8 @@ from ittup.common.trackers.signs_list import SIGNS_LIST
 
 
 @pytest.mark.parametrize("name, releaser", [
+    # #207: the season pack of a show whose title is a date
+    ("12.12.12.S01.1080p.ATVP.WEB-DL.ENG.ITA.Atmos.DDP5.1.H265-NOTASIGN", "-NOTASIGN"),
     # #112: the release group after a dot, a dash in the group, a group with a space
     ("Undertone.Sottofondo.2025.FULL.HD.1080p.VU.REMUX.TrueHD.ENG.E-AC3.ITA.AC3.ITA.ENG.SUBS.AVC.LFi.mkv", "-LFi"),
     ("Amore.sotto.copertura.S01E03.Episodio.3.1080p.WEB-DL.E-AC3.ITA.KOR.SUBS.H.264-S-K.mkv", "-S-K"),
